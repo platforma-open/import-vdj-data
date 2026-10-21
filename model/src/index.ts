@@ -33,6 +33,7 @@ import {
   bareSetValid,
   collisionCheckKey,
   datasetCheckKey,
+  importedChains,
   liveCheck,
   sampleColumnOf,
   modalityOf,
@@ -699,7 +700,7 @@ function projectArgs(data: BlockData): BlockArgs {
     format: data.format,
     // Not sorted: canonicalising an order the user chose would change the args of every project
     // already on disk, to buy the rare re-pick of the same chains in a different order.
-    chains: data.chains,
+    chains: Array.isArray(data.chains) ? importedChains(data.format, data.chains) : data.chains,
     customMapping: data.customMapping,
     primaryCountType: data.primaryCountType,
     assemblingFeature: data.assemblingFeature,
