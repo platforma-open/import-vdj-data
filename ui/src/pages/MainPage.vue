@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { Modality } from "@platforma-open/milaboratories.import-vdj.model";
 import {
+  CHAIN_SLOT_LABELS,
+  CHAIN_SLOTS,
   forgetMappedColumns,
   forgetPeptideColumns,
   modalityOf,
@@ -98,7 +100,26 @@ const isSingleCell = computed(
     app.model.data.format === "airr-sc",
 );
 
+/**
+ * A bare set on the dataset door, which only init params can set up. It imports the chains its
+ * columns are mapped to, so the chain picker and the custom mapping do not apply.
+ */
+const datasetBareChains = computed(() => {
+  const bare = app.model.data.bareSet;
+  if (loadFromFile.value || app.model.data.format !== "custom" || bare === undefined) return "";
+  return (CHAIN_SLOTS[bare.chainSelection] ?? []).map((c) => CHAIN_SLOT_LABELS[c]).join(", ");
+});
+
+// Keyed on the set of stat columns: a saved layout fixes column order and visibility, so a run
+// with different columns starts from their defaults instead of appending them unordered.
+const statsSourceId = computed(() => {
+  const columns = app.model.outputs.statColumns;
+  if (columns === undefined) return undefined;
+  return columns.map((c) => c.name + JSON.stringify(c.domain)).sort();
+});
+
 const tableSettings = usePlDataTableSettingsV2({
+  sourceId: () => statsSourceId.value,
   model: () => app.model.outputs.stats,
 });
 
@@ -445,20 +466,26 @@ watch(
           </template>
         </PlDropdown>
 
-        <PlDropdownMulti
-          v-if="!isPeptide && !isSingleCell"
-          v-model="app.model.data.chains"
-          :options="chainsOptions"
-          label="Chains to import"
-          required
-        />
-        <PlDropdownMulti
-          v-else-if="!isPeptide"
-          v-model="selectedReceptors"
-          :options="receptorOptions"
-          label="Immune receptors"
-          required
-        />
+        <PlAlert v-if="datasetBareChains" type="info" :style="{ width: '100%' }">
+          This block imports a sequence set mapped to {{ datasetBareChains }}. Its chains and
+          columns were set when the block was created.
+        </PlAlert>
+        <template v-else-if="!isPeptide">
+          <PlDropdownMulti
+            v-if="!isSingleCell"
+            v-model="app.model.data.chains"
+            :options="chainsOptions"
+            label="Chains to import"
+            required
+          />
+          <PlDropdownMulti
+            v-else
+            v-model="selectedReceptors"
+            :options="receptorOptions"
+            label="Immune receptors"
+            required
+          />
+        </template>
 
         <PlAlert v-if="datasetScanning" type="info" :style="{ width: '100%' }">
           Validating the selected columns. This can take a moment, please wait...
@@ -475,7 +502,9 @@ watch(
 
         <PeptideForm v-if="app.model.data.format === 'peptide-custom'" />
 
-        <template v-if="app.model.data.format === 'custom' && !datasetScanning">
+        <template
+          v-if="app.model.data.format === 'custom' && !datasetScanning && !datasetBareChains"
+        >
           <PlBtnGhost v-if="headerOptions.length > 0" @click="autoMap">
             Auto-map columns
             <template #tooltip>

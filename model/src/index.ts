@@ -662,7 +662,8 @@ function labelFromParams(data: BlockData): string {
     return [data.fileSource.label, schemeLabel].filter(Boolean).join(" - ");
   }
   if (modalityOf(data) === "peptide") return "Peptides";
-  return data.chains.join(", ");
+  // The chains the run imports, so a single-cell label names both chains of each receptor.
+  return importedChains(data.format, data.chains).join(", ");
 }
 
 /**
@@ -693,7 +694,7 @@ function blockArgsIssues(data: BlockData): ArgsIssue[] {
   return refusal === undefined ? [] : [{ severity: "error", message: refusal }];
 }
 
-function projectArgs(data: BlockData): BlockArgs {
+export function projectArgs(data: BlockData): BlockArgs {
   const args: BlockArgs = {
     datasetRef: data.datasetRef,
     fileSource: data.fileSource,
@@ -733,7 +734,7 @@ function projectArgs(data: BlockData): BlockArgs {
  * Why the import cannot run yet, or `undefined` when it can. The message is what the scientist
  * reads, so each names the step left to do.
  */
-function runRefusal(data: BlockData): string | undefined {
+export function runRefusal(data: BlockData): string | undefined {
   const { datasetRef, format, chains, customMapping, primaryCountType, fileSource } = data;
 
   // Exactly one door. Both set is a UI bug rather than a choice, and neither means nothing
@@ -761,18 +762,19 @@ function runRefusal(data: BlockData): string | undefined {
     return checkedRefusal(data);
   }
 
-  if (!Array.isArray(chains) || chains.length === 0) return "Choose at least one chain";
-
-  if (format === "custom") {
+  if (format === "custom" && data.bareSet !== undefined) {
     // A bare set drops the V gene, the J gene and the abundance — it supplies none of them,
     // and the rule that demanded all three could not tell a bare set from a malformed
     // repertoire export. What it requires instead is a sequence mapped to a chain and an
     // identity column, because the key is the identity's hash and the label is its value.
-    if (data.bareSet !== undefined) {
-      if (!bareSetValid(data.bareSet)) return "Finish mapping the record's columns";
-      return checkedRefusal(data);
-    }
+    if (!bareSetValid(data.bareSet)) return "Finish mapping the record's columns";
+    return checkedRefusal(data);
+  }
 
+  // After the bare set returns: it imports the chains its columns are mapped to, not these.
+  if (!Array.isArray(chains) || chains.length === 0) return "Choose at least one chain";
+
+  if (format === "custom") {
     const m = customMapping ?? {};
     const hasSeq = !!m["cdr3-nt"] || !!m["cdr3-aa"];
     const hasV = !!m["v-gene"];
