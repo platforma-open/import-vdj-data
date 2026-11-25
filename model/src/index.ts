@@ -662,7 +662,6 @@ function labelFromParams(data: BlockData): string {
     return [data.fileSource.label, schemeLabel].filter(Boolean).join(" - ");
   }
   if (modalityOf(data) === "peptide") return "Peptides";
-  // The chains the run imports, so a single-cell label names both chains of each receptor.
   return importedChains(data.format, data.chains).join(", ");
 }
 
@@ -701,9 +700,9 @@ export function projectArgs(data: BlockData): BlockArgs {
     format: data.format,
     // Not sorted: canonicalising an order the user chose would change the args of every project
     // already on disk, to buy the rare re-pick of the same chains in a different order.
-    chains: Array.isArray(data.chains) ? importedChains(data.format, data.chains) : data.chains,
+    chains: importedChains(data.format, data.chains),
     customMapping: data.customMapping,
-    // Only the custom format asks for it; left over from it, it would silently pick another format's count
+    // Only Custom asks for it; a value left from Custom would pick another format's count
     primaryCountType: data.format === "custom" ? data.primaryCountType : undefined,
     assemblingFeature: data.assemblingFeature,
     bareSet: data.bareSet,
@@ -772,7 +771,7 @@ export function runRefusal(data: BlockData): string | undefined {
     return checkedRefusal(data);
   }
 
-  // After the bare set returns: it imports the chains its columns are mapped to, not these.
+  // Not asked of a bare set: it imports the chains its columns are mapped to
   if (!Array.isArray(chains) || chains.length === 0) return "Choose at least one chain";
 
   if (format === "custom") {

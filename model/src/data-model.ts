@@ -52,14 +52,6 @@ function renameSampleIdToDatasetId(data: BlockDataV2): BlockDataV2 {
   };
 }
 
-/**
- * The saved table state lists the hidden columns explicitly, which overrides the columns' own
- * default visibility. Reset it so the statistics table opens with the current defaults.
- */
-function resetTableState(data: BlockData): BlockData {
-  return { ...data, tableState: createPlDataTableStateV2() };
-}
-
 export const blockDataModel = new DataModelBuilder({ kind })
   .from<BlockDataV2>("v1")
   .upgradeLegacy<LegacyBlockArgs, LegacyUiState>(upgradeLegacyData)
@@ -71,7 +63,8 @@ export const blockDataModel = new DataModelBuilder({ kind })
     ...rest,
     subtitleLabel: "",
   }))
-  .migrate<BlockData>("v4", resetTableState)
+  // A saved layout pins hidden columns, so reset it to show the new stats table defaults
+  .migrate<BlockData>("v4", (data) => ({ ...data, tableState: createPlDataTableStateV2() }))
   .init(({ params }) => ({
     ...viewStateDefaults(),
     customBlockLabel: params?.customBlockLabel ?? "",
