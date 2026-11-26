@@ -402,14 +402,7 @@ export function bareSetValid(bare: BareSetMapping | undefined): boolean {
   return Object.keys(propertyCollisions(bare.properties ?? [])).length === 0;
 }
 
-const PARTNER: Record<string, string> = {
-  IGHeavy: "IGLight",
-  IGLight: "IGHeavy",
-  TCRAlpha: "TCRBeta",
-  TCRBeta: "TCRAlpha",
-  TCRDelta: "TCRGamma",
-  TCRGamma: "TCRDelta",
-};
+const RECEPTORS: string[][] = [CHAIN_SLOTS.IG, CHAIN_SLOTS.TCRAB, CHAIN_SLOTS.TCRGD];
 
 /**
  * Single-cell imports pair a cell's chains, so they take whole receptors: a chain left over from
@@ -417,11 +410,7 @@ const PARTNER: Record<string, string> = {
  */
 export function importedChains(format: ImportFormat | undefined, chains: string[]): string[] {
   if (format !== "mixcr-sc" && format !== "cellranger" && format !== "airr-sc") return chains;
-  const out: string[] = [];
-  for (const c of chains) {
-    for (const x of [c, PARTNER[c]]) if (x !== undefined && !out.includes(x)) out.push(x);
-  }
-  return out;
+  return [...new Set(chains.flatMap((c) => [c, ...(RECEPTORS.find((r) => r.includes(c)) ?? [])]))];
 }
 
 /**
