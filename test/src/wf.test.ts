@@ -1425,28 +1425,28 @@ async function loadAsset(
 // Rows: two IGHV1-69 clones differing only in FR1 (CDR1 empty), one missing FR1, one missing CDR3,
 // one with a stop codon.
 blockTest(
-  "imports a MiXCR export by its widest region, or by CDR3 when asked",
+  "imports a MiXCR export by the widest region every clone covers, or by the one asked for",
   { timeout: 600000 },
   async ({ rawPrj: project, helpers, expect, ml }) => {
     const importWith = await loadAsset(project, helpers, ml, "mixcr-regions.tsv");
     const mixcr = { format: "mixcr", chains: ["IGHeavy"] };
 
-    // The empty CDR1 is a region of zero length: both clones stay, rather than meeting on a blank key
-    expect(await importWith(mixcr)).toMatchObject({
+    // A clone misses FR1, so the key is CDR3: that clone joins its CDR3, as do the two FR1 variants
+    const byDefault = await importWith(mixcr);
+    expect(byDefault).toMatchObject({
+      recordCount: 6,
+      recordsWithoutCdr3: 1,
+      clonotypeCount: 2,
+    });
+    expect(byDefault.recordsNotCoveringAssemblingFeature).toBeUndefined();
+    // On VDJRegion the empty CDR1 is a region of zero length: both clones stay, not one blank key
+    expect(await importWith({ ...mixcr, assemblingFeature: "VDJRegion" })).toMatchObject({
       recordCount: 6,
       recordsWithoutCdr3: 1,
       recordsNotCoveringAssemblingFeature: 1,
       recordsNotProductive: 1,
       clonotypeCount: 3,
     });
-    // Keyed on CDR3 the FR1-less clone is kept and joins its CDR3, as do the two FR1 variants
-    const byCdr3 = await importWith({ ...mixcr, assemblingFeature: "CDR3" });
-    expect(byCdr3).toMatchObject({
-      recordCount: 6,
-      recordsWithoutCdr3: 1,
-      clonotypeCount: 2,
-    });
-    expect(byCdr3.recordsNotCoveringAssemblingFeature).toBeUndefined();
   },
 );
 

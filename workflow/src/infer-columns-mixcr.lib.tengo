@@ -122,26 +122,26 @@ getColumns := func(header, ...opts) {
 		abundanceColumns[mainAbundance + "-fraction"].spec.annotations["pl7.app/abundance/isPrimary"] = "true"
 	}
 
-	// The regions a feature spans, or undefined when the file lacks one of them
-	spanFor := func(feature, suffix) {
-		// An exported VDJRegion is that span already
-		if feature == "VDJRegion" && columnMapping["vdj" + suffix] != undefined { return ["vdj" + suffix] }
-		ids := []
-		for r in assemblingFeatures[feature] {
-			if columnMapping[r + suffix] == undefined { return undefined }
-			ids = append(ids, r + suffix)
-		}
-		return ids
+	spanFor := func(feature, suffix) { return common.spanFor(columnMapping, feature, suffix) }
+	exported := common.exportedFeatures(columnMapping)
+	notCovered := {}
+	for h in is_undefined(options.notCovered) ? [] : options.notCovered { notCovered[h] = true }
+	// Exported, and reached by every clone: contig-extended exports write region_not_covered where one stops short
+	coveredByAll := func(f) {
+		span := spanFor(f, "-nt")
+		if is_undefined(span) { return false }
+		for id in span { if notCovered[columnMapping[id]] { return false } }
+		return true
 	}
 
-	// The chosen feature when the file carries it; otherwise the widest one it does, or CDR3
+	// The chosen feature when the file carries it; otherwise the widest one every clone covers, or CDR3
 	feature := "CDR3"
 	requested := options.assemblingFeature
 	if !is_undefined(requested) && !is_undefined(assemblingFeatures[requested]) && !is_undefined(spanFor(requested, "-nt")) {
 		feature = requested
 	} else {
 		for f in AUTO_FEATURES {
-			if feature == "CDR3" && !is_undefined(spanFor(f, "-nt")) { feature = f }
+			if feature == "CDR3" && coveredByAll(f) { feature = f }
 		}
 	}
 	// An exported VDJRegion would collide with a narrower span assembled under the same column
@@ -217,6 +217,7 @@ getColumns := func(header, ...opts) {
 		isSingleCell: len(cellTagColumns) > 0,
 		assemblingFeature: feature,
 		assemblingFeatureLabel: assemblingFeatureLabels[feature],
+		exportedFeatures: exported,
 		spanNt: spanNt,
 		spanAa: spanAa
 	}

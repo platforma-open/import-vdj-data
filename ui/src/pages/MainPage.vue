@@ -77,6 +77,20 @@ const isMixcr = computed(
 
 const modality = computed(() => modalityOf(app.model.data));
 
+const features = computed(() => app.model.outputs.assemblingFeatures);
+const featureLabel = (f?: string) => assemblingFeatureOptions.find((o) => o.value === f)?.label;
+const featureOptions = computed(() =>
+  assemblingFeatureOptions.filter((o) => features.value?.exported.includes(o.value) ?? true),
+);
+/** A saved choice the file lacks: the run keys on another feature. */
+const featureFallback = computed(() => {
+  const chosen = app.model.data.assemblingFeature;
+  const used = features.value?.used;
+  return chosen && used && chosen !== used
+    ? `${featureLabel(chosen)} is not in the file, so clonotypes are keyed on ${featureLabel(used)}.`
+    : undefined;
+});
+
 /** Peptide count tables: no chains, their own mapping panel. */
 const isPeptide = computed(() => modality.value === "peptide");
 
@@ -451,20 +465,29 @@ watch(
         <PlDropdown
           v-if="isAirr || isMixcr"
           v-model="app.model.data.assemblingFeature"
-          :options="assemblingFeatureOptions"
+          :options="featureOptions"
           label="Assemble clonotypes by"
-          :placeholder="isMixcr ? 'Widest region exported' : 'CDR3'"
+          :placeholder="
+            featureLabel(features?.used) ?? (isMixcr ? 'Widest region every clone covers' : 'CDR3')
+          "
           clearable
         >
           <template #tooltip>
             Which regions of the receptor the sequencing covers. Rearrangements not covering it are
             discarded and counted.
             <template v-if="isMixcr">
-              Left empty, MiXCR clones are keyed on the widest of VDJRegion and FR1 - CDR3 the file
-              exports, or CDR3.
+              Left empty, MiXCR clones are keyed on the widest of VDJRegion and FR1 - CDR3 that
+              every clone covers, or CDR3.
             </template>
           </template>
         </PlDropdown>
+        <PlAlert
+          v-if="(isAirr || isMixcr) && featureFallback"
+          type="warn"
+          :style="{ width: '100%' }"
+        >
+          {{ featureFallback }}
+        </PlAlert>
 
         <PlAlert v-if="datasetBareChains" type="info" :style="{ width: '100%' }">
           This block imports a sequence set mapped to {{ datasetBareChains }}. Its chains and

@@ -16,6 +16,17 @@ Test_fullRegions_areKeyedOnVDJRegion := func() {
 	test.isEqual(["vdj-nt", "v-gene", "j-gene"], info.clonotypeKeyColumns, "key")
 }
 
+Test_regionsSomeClonesMiss_areNotTheDefault := func() {
+	test.isEqual("{FR1Begin:CDR3End}", mixcr.getColumns(header(REGIONS), { notCovered: ["nSeqFR4"] }).assemblingFeature, "FR4 missed")
+	test.isEqual("CDR3", mixcr.getColumns(header(REGIONS), { notCovered: ["nSeqFR1"] }).assemblingFeature, "FR1 missed")
+	test.isEqual("VDJRegion", mixcr.getColumns(header(REGIONS), { assemblingFeature: "VDJRegion", notCovered: ["nSeqFR1"] }).assemblingFeature, "chosen")
+}
+
+Test_exportedFeatures_areWhatTheFileSpans := func() {
+	exported := mixcr.getColumns(header(["FR3", "CDR3", "FR4"])).exportedFeatures
+	test.isEqual(4, len(exported), "CDR3, FR3 - CDR3, CDR3 - FR4, FR3 - FR4")
+}
+
 Test_withoutFr4_isKeyedOnFr1ToCdr3 := func() {
 	info := mixcr.getColumns(header(["FR1", "CDR1", "FR2", "CDR2", "FR3", "CDR3"]))
 	test.isEqual("{FR1Begin:CDR3End}", info.assemblingFeature, "feature")

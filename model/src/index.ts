@@ -17,6 +17,7 @@ import {
 import { kind } from "@platforma-open/milaboratories.import-vdj.kind";
 import { blockDataModel } from "./data-model";
 import type {
+  AssemblingFeature,
   BareSetMapping,
   BlockArgs,
   RowReport,
@@ -375,6 +376,18 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
     // A workbook with a trailing empty column yields an empty header, which would show up as a
     // blank option in every mapping dropdown and cannot be mapped to anything.
     return headers.filter((h) => h.trim().length > 0);
+  })
+
+  /** The features a MiXCR or AIRR file can be keyed on, and the one the run keys on. */
+  .retentiveOutput("assemblingFeatures", (ctx) => {
+    const info = ctx.prerun
+      ?.resolve({ field: "columnsInfo", allowPermanentAbsence: true })
+      ?.getDataAsJson<{
+        exportedFeatures?: AssemblingFeature[];
+        assemblingFeature?: AssemblingFeature;
+      }>();
+    if (info?.exportedFeatures === undefined) return undefined;
+    return { exported: info.exportedFeatures, used: info.assemblingFeature };
   })
 
   .retentiveOutput("validationResult", (ctx) => {

@@ -34,19 +34,18 @@ self.body(func(inputs) {
         ll.panic("No inputs found in the dataset")
     }
 
+    // column-profile over the input, writing `out` as the flags ask
+    profileFile := func(flags, out) {
+        cmd := exec.builder().software(profileSw).cpu(1).mem("1GiB").
+            addFile("input.txt", inputFile).arg("--input").arg("input.txt")
+        for f in flags + [out] { cmd = cmd.arg(f) }
+        return cmd.saveFileContent(out).run().getFileContent(out)
+    }
+
     // txt.head reads plain text only; column-profile decompresses a gzip file first.
     headerContent := undefined
     if text.has_suffix(fileExtension, ".gz") {
-        headerContent = exec.builder().
-            software(profileSw).
-            cpu(1).
-            mem("1GiB").
-            addFile("input.txt", inputFile).
-            arg("--input").arg("input.txt").
-            arg("--first-line").arg("first-line.txt").
-            saveFileContent("first-line.txt").
-            run().
-            getFileContent("first-line.txt")
+        headerContent = profileFile(["--first-line"], "first-line.txt")
     } else {
         headerContent = txt.head(inputFile, {lines: 1})
     }
@@ -88,9 +87,16 @@ self.body(func(inputs) {
         }
     }
     
+    // The first file only, as for the header
+    notCovered := undefined
+    if format == "mixcr" || format == "mixcr-sc" {
+        notCovered = profileFile(["--separator", separator == "," ? "comma" : "tab", "--not-covered"], "not-covered.json")
+    }
+
     columnsInfo := render.create(inferColumnsTpl, {
                         format: format,
                         header: header,
+                        notCovered: notCovered,
                         assemblingFeature: inputs.assemblingFeature,
                         customMapping: inputs.customMapping,
                         primaryCountType: inputs.primaryCountType

@@ -647,6 +647,24 @@ assemblingFeatureLabels := {
 	"CDR3_TO_FR4": "CDR3 - FR4"
 }
 
+// The mapped columns a feature spans, or undefined when one is missing; an exported VDJRegion is that span already
+spanFor := func(columnMapping, feature, suffix) {
+	if feature == "VDJRegion" && columnMapping["vdj" + suffix] != undefined { return ["vdj" + suffix] }
+	ids := []
+	for r in assemblingFeatures[feature] {
+		if columnMapping[r + suffix] == undefined { return undefined }
+		ids = append(ids, r + suffix)
+	}
+	return ids
+}
+
+// The features a file can be keyed on, as the settings panel offers them
+exportedFeatures := func(columnMapping) {
+	out := []
+	for f, _ in assemblingFeatures { if !is_undefined(spanFor(columnMapping, f, "-nt")) { out = append(out, f) } }
+	return out
+}
+
 // Assembled region span; the feature names the span, so a partial one stays honest
 spanColumnSpec := func(alphabet, feature) {
 	isNt := alphabet == "nucleotide"
@@ -672,6 +690,8 @@ spanColumnSpec := func(alphabet, feature) {
 export {
 	a: a,
 	spanColumnSpec: spanColumnSpec,
+	spanFor: spanFor,
+	exportedFeatures: exportedFeatures,
 	assemblingFeatures: assemblingFeatures,
 	assemblingFeatureLabels: assemblingFeatureLabels,
 	readColumnSpecs: readColumnSpecs,

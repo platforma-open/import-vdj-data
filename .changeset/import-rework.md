@@ -3,6 +3,7 @@
 '@platforma-open/milaboratories.import-vdj.model': minor
 '@platforma-open/milaboratories.import-vdj': minor
 '@platforma-open/milaboratories.import-vdj.region-annotation': minor
+'@platforma-open/milaboratories.import-vdj.column-profile': minor
 ---
 
 Import rework across input types.
@@ -22,7 +23,8 @@ Cell Ranger VDJ:
 MiXCR:
 - A region MiXCR did not reach (`region_not_covered`) is no longer read as sequence. Clones missing CDR3 were imported as productive clonotypes with the CDR3 `region_not_covered`; they are now discarded and counted under `Discarded: No CDR3`.
 - A region of zero length (MiXCR writes it empty) no longer blanks the whole VDJRegion. Every clone with one used to share one empty key per V and J gene, so distinct clones were merged.
-- `Assemble clonotypes by` is offered for MiXCR. Left empty, clones are keyed on the widest of VDJRegion and FR1 - CDR3 the file exports, as before; clones not covering it are discarded and counted under `Discarded: Not Covering`.
+- `Assemble clonotypes by` is offered for MiXCR. Left empty, clones are keyed on the widest of VDJRegion and FR1 - CDR3 that every clone covers, else CDR3, and the field shows which. Exports extended into contigs (presets such as `rna-seq`) write `region_not_covered` where a clone stops short and are keyed on CDR3. A chosen region some clones miss discards them under `Discarded: Not Covering`.
+- For MiXCR and AIRR, `Assemble clonotypes by` offers only the regions the file exports, and a saved choice the file lacks is named with the region used instead.
 - CDR2 nt is imported; it was left out of the column list.
 - MiXCR 3 (`cloneCount`, `nSeqImputedCDR3`) and MiXCR 1/2 (`Clone count`, `N. Seq. CDR3`) exports import, keyed on CDR3. Files with UMI counts and no read counts pass validation.
 - Single-cell MiXCR imports report `Number of UMIs` in the statistics table, as bulk ones do.

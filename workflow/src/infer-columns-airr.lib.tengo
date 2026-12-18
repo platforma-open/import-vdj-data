@@ -175,20 +175,12 @@ getColumns := func(header, ...opts) {
 	if !is_undefined(requestedFeature) && !is_undefined(assemblingFeatures[requestedFeature]) {
 		feature = requestedFeature
 	}
-	spanFor := func(suffix) {
-		ids := []
-		for r in assemblingFeatures[feature] {
-			if columnMapping[r + suffix] == undefined { return undefined }
-			ids = append(ids, r + suffix)
-		}
-		return ids
-	}
 	spanNt := undefined
 	spanAa := undefined
 	if feature != DEFAULT_ASSEMBLING_FEATURE {
-		spanNt = spanFor("-nt")
+		spanNt = common.spanFor(columnMapping, feature, "-nt")
 		// A feature the file cannot cover falls back rather than deleting every row that misses a region
-		if is_undefined(spanNt) { feature = DEFAULT_ASSEMBLING_FEATURE } else { spanAa = spanFor("-aa") }
+		if is_undefined(spanNt) { feature = DEFAULT_ASSEMBLING_FEATURE } else { spanAa = common.spanFor(columnMapping, feature, "-aa") }
 	}
 
 	// A fresh copy, so the shared spec map carries no mark into the next call
@@ -253,6 +245,7 @@ getColumns := func(header, ...opts) {
 		cdr3FallbackToAa: columnMapping["cdr3-aa"] != undefined,
 		assemblingFeature: feature,
 		assemblingFeatureLabel: assemblingFeatureLabels[feature],
+		exportedFeatures: common.exportedFeatures(columnMapping),
 		spanNt: spanNt,
 		spanAa: spanAa
 	}

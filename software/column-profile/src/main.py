@@ -20,8 +20,8 @@ No polars: the whole point is to stream the file once, and the stdlib csv reader
 without pulling a dataframe engine into a step that only counts characters.
 
 Two lighter modes for a dataset's files: `--headers-manifest` adds the header row (first line
-only) of every file a JSON manifest lists, by sample, and `--first-line` writes the input's first
-line and profiles nothing. Every
+only) of every file a JSON manifest lists, by sample, `--first-line` writes the input's first
+line and profiles nothing, and `--not-covered` lists the columns where MiXCR wrote region_not_covered. Every
 file is read through gzip when it starts with the gzip magic bytes, whatever its name.
 """
 
@@ -118,6 +118,14 @@ def first_line(path: str) -> str:
         return f.readline().rstrip("\r\n")
 
 
+def not_covered(path: str, separator: str) -> list[str]:
+    # MiXCR never quotes, and writes quality 1 as a bare "
+    with open_text(path) as f:
+        reader = csv.reader(f, delimiter=separator, quoting=csv.QUOTE_NONE)
+        headers = next(reader, [])
+        return sorted({h for row in reader for h, v in zip(headers, row) if v == "region_not_covered"})
+
+
 def profile(path: str, separator: str, min_length: int = MIN_DOMAIN_LENGTH) -> dict:
     with open_text(path) as f:
         reader = csv.reader(f, delimiter=separator)
@@ -202,6 +210,9 @@ def main() -> None:
         "twice, the headers both files have",
     )
     p.add_argument("--first-line", metavar="OUT", help="Write the input's first line here and stop")
+    p.add_argument(
+        "--not-covered", metavar="OUT", help="Write the region_not_covered columns as JSON and stop"
+    )
     args = p.parse_args()
 
     if args.first_line:
@@ -209,12 +220,16 @@ def main() -> None:
             f.write(first_line(args.input) + "\n")
         print("Wrote the first line")
         return
-    if not args.output:
-        raise SystemExit("--output is required unless --first-line is given")
     if not args.separator:
         raise SystemExit("--separator is required unless --first-line is given")
-
     separator = resolve_separator(args.separator)
+    if args.not_covered:
+        with open(args.not_covered, "w") as f:
+            json.dump(not_covered(args.input, separator), f)
+        return
+    if not args.output:
+        raise SystemExit("--output is required unless --first-line or --not-covered is given")
+
     result = profile(args.input, separator, args.min_sequence_length)
     if args.headers_manifest:
         with open(args.headers_manifest) as f:
