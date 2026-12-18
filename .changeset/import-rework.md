@@ -54,7 +54,8 @@ QIAseq:
 - CLC Genomics Workbench `Clonotypes` exports (`Chain`, `V`, `J`, `C`, `Count`) import when comma-separated.
 - A CSV whose header names are quoted (as CLC writes them) is matched by its names, in every format; the quotes were read as part of each name, so no column was found.
 - A chain written as the locus (`TRA`) matches. Only the constant-region form (`TRAC`) did; the locus form was cut to `TR` and matched nothing.
-- Genes named by segment alone (`V5-1`, `J27`, `V-14N-3*01`) get their locus (`TRAV5-1`, `TRAJ27`, `TRAV14N-3`), the allele is split into the allele column, and of several calls the first is kept.
+- Genes named by segment alone (`V5-1`, `J27`, `V-14N-3*01`) get their locus (`TRAV5-1`, `TRAJ27`, `TRAV14N-3`), the allele is split into the allele column, and of several calls the first is kept, whether separated by commas or run together as QIAseq writes them (`V14-2V14N-2` becomes `TRAV14-2`).
+- A V gene shared by the alpha and delta chains (`V13-4/DV7`) is named `TRAV13-4/DV7` on delta rows too, its one official name.
 - Rows with no CDR3 nt are discarded and counted rather than keyed together.
 - `Read Set` and `Rank` are no longer imported: once rows are merged into clonotypes they describe one arbitrary row.
 - The statistics table reports `Rows Read` and the discards.

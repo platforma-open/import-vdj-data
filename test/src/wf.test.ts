@@ -1469,17 +1469,18 @@ blockTest(
 
 // QIAseq's clonotypes table without its analytical-threshold column: the least strict UMI threshold
 // is the count. Two good alpha rows, one beta row, one alpha row with a stop codon and one with no V call.
+// One alpha row repeats another with its second call dropped (V14D-3/DV8V14N-3): the two are one clonotype.
 blockTest(
   "imports a QIAseq clonotypes table, counting UMIs at the least strict threshold",
   { timeout: 600000 },
   async ({ rawPrj: project, helpers, expect, ml }) => {
     const importWith = await loadAsset(project, helpers, ml, "qiaseq-clonotypes.tsv");
     expect(await importWith({ format: "qiagen", chains: ["TCRAlpha"] })).toMatchObject({
-      recordCount: 5,
+      recordCount: 6,
       recordsWithoutVGene: 1,
       recordsNotProductive: 1,
       clonotypeCount: 2,
-      umiCount: 15,
+      umiCount: 16,
     });
   },
 );

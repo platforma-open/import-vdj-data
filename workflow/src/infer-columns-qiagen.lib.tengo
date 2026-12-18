@@ -184,6 +184,11 @@ umiCountHeader := func(header) {
 	return undefined
 }
 
+// The first of the calls QIAseq runs together (V14-2V14N-2); /DV joins one alpha/delta name
+firstCall := func(segment) {
+	return "^" + segment + "[0-9]*(?:[DN]?-[0-9]+)*[DN]?(?:/DV[0-9]+(?:[DN]?-[0-9]+)*[DN]?)?(?:\\*[0-9]+)?"
+}
+
 getColumns := func(header) {
 	columnMapping := {}
 	for h in header {
@@ -238,5 +243,6 @@ getColumns := func(header) {
 }
 
 export {
-	getColumns: getColumns
+	getColumns: getColumns,
+	firstCall: firstCall
 }
