@@ -512,14 +512,6 @@ self.body(func(inputs) {
 		)
 	}
 
-	// Several suffixes mean several libraries (cellranger aggr), where a barcode alone is not a cell
-	if byCellEnabled && hasCellTags && cellKeyMode == "strip_suffix" {
-		tag := pt.col(columnsInfo.cellTagColumns[0])
-		stripped := tag.strReplace(stripSuffixRegex, "", { replaceAll: true })
-		oneSuffix := pt.lit(1).ge(tag.strExtract(stripSuffixRegex).nUnique())
-		df = df.withColumns(pt.when(oneSuffix).then(stripped).otherwise(tag).alias("cell-key"))
-	}
-
 	emitByCell := func(chainDf, chain) {
 		if !(byCellEnabled && hasCellTags) { return }
 		cellKeyExpr := undefined
@@ -531,7 +523,7 @@ self.body(func(inputs) {
 				cellKeyExpr = pt.col(columnsInfo.cellTagColumns[0])
 			}
 		} else if cellKeyMode == "strip_suffix" {
-			cellKeyExpr = pt.col("cell-key")
+			cellKeyExpr = pt.col(columnsInfo.cellTagColumns[0]).strReplace(stripSuffixRegex, "", { replaceAll: true })
 		} else {
 			cellKeyExpr = pt.col(columnsInfo.cellTagColumns[0])
 		}
