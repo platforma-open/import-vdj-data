@@ -86,7 +86,7 @@ self.body(func(inputs) {
 			}
 		}
 	}
-	df = df.withColumns(count.cast("String").strReplace(",", "", { replaceAll: true }).cast("Float64").fillNull(0).cast("Int64").alias("read-count"))
+	df = df.withColumns(processUtils.wholeCount(count).alias("read-count"))
 
 	// A stated locus names the chain; otherwise the genes do
 	df = df.withColumns((m["locus"] != undefined ?
@@ -106,12 +106,7 @@ self.body(func(inputs) {
 						alias("clonotypeKey")
 
 	for chain in chains {
-		chainDf := undefined
-		for locus in processUtils.chainLoci[chain] {
-			has := pt.col("chain-source").strContains(locus, { literal: true })
-			chainDf = is_undefined(chainDf) ? has : chainDf.or(has)
-		}
-		chainDf = df.filter(chainDf)
+		chainDf := df.filter(processUtils.inChain(pt.col("chain-source"), chain))
 
 		chainDf = chainDf.withColumns(pt.col("v-begin").cast("Int32").alias("v-begin"))
 		chainDf = chainDf.withColumns(
@@ -130,14 +125,7 @@ self.body(func(inputs) {
 		chainDf = chainDf.withColumns(clonotypeKeyExpr)
 
 		if columnsInfo.hasUMIs {
-			chainDf = chainDf.withColumns(
-				pt.col("umi-count").
-					strReplace(",", "", { replaceAll: true }).
-					cast("Float64").
-					fillNull(0).
-					cast("Int64").
-					alias("umi-count")
-			)
+			chainDf = chainDf.withColumns(processUtils.wholeCount(pt.col("umi-count")).alias("umi-count"))
 		}
 
 		// Aggregate by clonotype key, since immunoSeq defines clonotypes by "sequence" not cdr3 or vdj region

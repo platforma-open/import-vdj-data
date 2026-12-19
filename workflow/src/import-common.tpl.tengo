@@ -375,6 +375,11 @@ self.body(func(inputs) {
 		}
 	}
 
+	// The file's productive flag, any case
+	flag := pt.col("is-productive").fillNull("").strToUpper()
+	flagTrue := flag.eq("TRUE").or(flag.eq("T"))
+	flagFalse := flag.eq("FALSE").or(flag.eq("F"))
+
 	// Counted here, but applied per chain below: Cell Ranger exports its cells before the filter
 	keepsProductive := undefined
 	productivityMode := "none"
@@ -383,17 +388,13 @@ self.body(func(inputs) {
 	if productivityMode == "from_cdr3_aa" {
 		keepsProductive = is_undefined(byCdr3Aa) ? pt.lit(true) : byCdr3Aa
 	} else if productivityMode == "from_column_true" {
-		p := pt.col("is-productive").fillNull("").strToUpper()
-		keepsProductive = p.eq("TRUE").or(p.eq("T"))
+		keepsProductive = flagTrue
 	} else if productivityMode == "from_column_or_cdr3_aa" {
 		// The file's productive flag decides; where it is empty or absent, the CDR3 aa does.
 		// With no CDR3 aa column the row is kept.
 		unknown := is_undefined(byCdr3Aa) ? pt.lit(true) : byCdr3Aa
 		if columnsInfo.columnMapping["is-productive"] != undefined {
-			p := pt.col("is-productive").fillNull("").strToUpper()
-			keepsProductive = pt.when(p.eq("TRUE").or(p.eq("T"))).then(pt.lit(true)).
-				when(p.eq("FALSE").or(p.eq("F"))).then(pt.lit(false)).
-				otherwise(unknown)
+			keepsProductive = pt.when(flagTrue).then(pt.lit(true)).when(flagFalse).then(pt.lit(false)).otherwise(unknown)
 		} else {
 			keepsProductive = unknown
 		}
@@ -453,7 +454,6 @@ self.body(func(inputs) {
 		df = df.withColumns(pt.when(isLocus).then(locus).otherwise(pt.col(chainColumn)).alias("chain-source"))
 		chainColumn = "chain-source"
 	}
-	chainToPrefixes := processUtils.chainLoci
 
 	// Abundance availability
 	hasUmiCount := columnsInfo.hasUMIs && !is_undefined(columnsInfo.columnMapping["umi-count"])
@@ -467,12 +467,12 @@ self.body(func(inputs) {
 	// Cast abundance columns - only cast what exists
 	if hasReadCount {
 		df = df.withColumns(
-			pt.col("read-count").cast("String").strReplace(",", "", { replaceAll: true }).cast("Float64").fillNull(0).cast("Int64").alias("read-count")
+			processUtils.wholeCount(pt.col("read-count")).alias("read-count")
 		)
 	}
 	if hasUmiCount {
 		df = df.withColumns(
-			pt.col("umi-count").strReplace("[^0-9]", "", { replaceAll: true }).cast("Int64").fillNull(0).alias("umi-count")
+			processUtils.wholeCount(pt.col("umi-count")).alias("umi-count")
 		)
 	}
 
@@ -503,12 +503,8 @@ self.body(func(inputs) {
 
 	// AIRR productive is T/F or true/false, Cell Ranger before 6.0 writes True/False; anything else is unknown and stays NA
 	if columnsInfo.columnMapping["is-productive"] != undefined && productivityMode != "from_cdr3_aa" {
-		p := pt.col("is-productive").fillNull("").strToUpper()
 		df = df.withColumns(
-			pt.when(p.eq("TRUE").or(p.eq("T"))).then(pt.lit("true")).
-				when(p.eq("FALSE").or(p.eq("F"))).then(pt.lit("false")).
-				otherwise(pt.lit("")).
-				alias("is-productive")
+			pt.when(flagTrue).then(pt.lit("true")).when(flagFalse).then(pt.lit("false")).otherwise(pt.lit("")).alias("is-productive")
 		)
 	}
 
@@ -540,25 +536,8 @@ self.body(func(inputs) {
 	}
 
 	for chain in chains {
-		prefixes := chainToPrefixes[chain]
-		if is_undefined(prefixes) { continue }
-
-		filterExpr := undefined
-		if chain == "IGLight" {
-			// Check if V gene contains IGK or IGL (case-insensitive, more lenient)
-			vGeneUpper := pt.col(chainColumn).strToUpper()
-			filterExpr = vGeneUpper.strContains("IGK", { literal: true }).or(vGeneUpper.strContains("IGL", { literal: true }))
-		} else {
-			for i := 0; i < len(prefixes); i++ {
-				p := prefixes[i]
-				pUpper := text.to_upper(p)
-				// Check if V gene contains prefix (case-insensitive, more lenient for AIRR format)
-				vGeneUpper := pt.col(chainColumn).strToUpper()
-				expr := vGeneUpper.strContains(pUpper, { literal: true })
-				if i == 0 { filterExpr = expr } else { filterExpr = filterExpr.or(expr) }
-			}
-		}
-		chainDf := df.filter(filterExpr)
+		if is_undefined(processUtils.chainLoci[chain]) { continue }
+		chainDf := df.filter(processUtils.inChain(pt.col(chainColumn).strToUpper(), chain))
 
 
 		// Derive productivity / filter

@@ -126,7 +126,13 @@ describe("ui messages", () => {
     expect(emptySamplesMessage(undefined)).toBeUndefined();
   });
   test("empty samples: those emptied by the region filter name it", () => {
-    expect(emptySamplesMessage({ emptySamples: [], uncoveredSamples: ["S1"] }, "VDJRegion")).toBe(
+    expect(
+      emptySamplesMessage({
+        emptySamples: [],
+        uncoveredSamples: ["S1"],
+        uncoveredFeature: "VDJRegion",
+      }),
+    ).toBe(
       "No clonotypes in S1: the clones do not cover VDJRegion. Assemble by a narrower region, such as CDR3.",
     );
   });

@@ -90,7 +90,7 @@ const featureWarning = computed(() => {
   return f.used === chosen ? featureDropMessage(f.coverage, featureLabel(chosen)) : "";
 });
 const emptySamplesMessage = computed(() =>
-  buildEmptySamplesMessage(app.model.outputs.emptyChainSamples, featureLabel(features.value?.used)),
+  buildEmptySamplesMessage(app.model.outputs.emptyChainSamples),
 );
 // Closed alerts reopen when what they say changes
 const featureWarningOpen = ref(true);

@@ -674,6 +674,10 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
     return {
       emptySamples: named(empty.filter(([id]) => !uncovered.includes(id)).map(([id]) => id)),
       uncoveredSamples: named(uncovered),
+      // The region the run keyed on, which the settings may have changed since
+      uncoveredFeature: pCols.find(
+        (c) => c.spec.name === "pl7.app/vdj/stat/recordsNotCoveringAssemblingFeature",
+      )?.spec.annotations?.["pl7.app/vdj/assemblingFeature"],
       sampleCount: totals.size,
     };
   })

@@ -65,7 +65,7 @@ self.body(func(inputs) {
 	}
 	df = df.withColumns(geneExprs...)
 
-	df = df.withColumns(pt.col("umi-count").strReplace(",", "", { replaceAll: true }).cast("Float64").fillNull(0).cast("Int64").alias("umi-count"))
+	df = df.withColumns(processUtils.wholeCount(pt.col("umi-count")).alias("umi-count"))
 
 	records := processUtils.recordCounts("v-gene", [["records-no-v", pt.col("v-gene").neq("")],
 		["records-no-j", pt.col("j-gene").neq("")], ["records-no-cdr3", pt.col("cdr3-nt").fillNull("").neq("")],
@@ -81,12 +81,7 @@ self.body(func(inputs) {
 						alias("clonotypeKey")
 
 	for chain in chains {
-		inChain := undefined
-		for locus in processUtils.chainLoci[chain] {
-			has := pt.col("chain").eq(locus)
-			inChain = is_undefined(inChain) ? has : inChain.or(has)
-		}
-		chainDf := df.filter(inChain)
+		chainDf := df.filter(processUtils.inChain(pt.col("chain"), chain))
 
 		// For Qiagen, CDR3 nucleotide and amino acid sequences are already provided
 		// Add length columns

@@ -19,10 +19,10 @@ nothing but gaps has no type at all and is reported String.
 No polars: the whole point is to stream the file once, and the stdlib csv reader does that
 without pulling a dataframe engine into a step that only counts characters.
 
-Two lighter modes for a dataset's files: `--headers-manifest` adds the header row (first line
-only) of every file a JSON manifest lists, by sample, `--first-line` writes the input's first
-line and profiles nothing, and `--coverage` counts the rows by the columns where MiXCR wrote region_not_covered. Every
-file is read through gzip when it starts with the gzip magic bytes, whatever its name.
+Three lighter modes: `--headers-manifest` adds the header row of every file a JSON manifest
+lists, by sample; `--first-line` writes the input's first line; `--coverage` counts the rows by
+the columns where MiXCR wrote region_not_covered. Every file is read through gzip when it starts
+with the gzip magic bytes, whatever its name.
 """
 
 import argparse

@@ -48,8 +48,9 @@ export function formatLabel(format: string | undefined): string {
  * every sample kept something, which is the caller's signal not to raise a banner at all.
  */
 export function emptySamplesMessage(
-  found: { emptySamples?: string[]; uncoveredSamples?: string[] } | undefined,
-  feature?: string,
+  found:
+    | { emptySamples?: string[]; uncoveredSamples?: string[]; uncoveredFeature?: string }
+    | undefined,
 ): string | undefined {
   const empty = found?.emptySamples ?? [];
   const uncovered = found?.uncoveredSamples ?? [];
@@ -57,7 +58,7 @@ export function emptySamplesMessage(
     empty.length > 0 &&
       `After receptor chain filtering, no clonotypes found in sample(s) ${andMore(empty, EMPTY_SAMPLES_SHOWN)}`,
     uncovered.length > 0 &&
-      `No clonotypes in ${andMore(uncovered, EMPTY_SAMPLES_SHOWN)}: the clones do not cover ${feature ?? "the chosen region"}. Assemble by a narrower region, such as CDR3.`,
+      `No clonotypes in ${andMore(uncovered, EMPTY_SAMPLES_SHOWN)}: the clones do not cover ${found?.uncoveredFeature ?? "the chosen region"}. Assemble by a narrower region, such as CDR3.`,
   ];
   return lines.filter(Boolean).join("\n") || undefined;
 }

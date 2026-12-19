@@ -12,6 +12,21 @@ chainLoci := {
 	"TCRDelta": ["TRD", "TCRD"]
 }
 
+// The rows whose chain value names one of the chain's loci
+inChain := func(value, chain) {
+	expr := undefined
+	for locus in chainLoci[chain] {
+		has := value.strContains(locus, { literal: true })
+		expr = is_undefined(expr) ? has : expr.or(has)
+	}
+	return expr
+}
+
+// A count as a whole number: thousands separators dropped, decimals cut, empty as 0
+wholeCount := func(expr) {
+	return expr.cast("String").strReplace(",", "", { replaceAll: true }).cast("Float64").fillNull(0).cast("Int64")
+}
+
 // A CDR3 aa that is present and has no stop codon (*) or frameshift (_)
 productiveCdr3Aa := func() {
 	aa := pt.col("cdr3-aa").fillNull("")
@@ -196,10 +211,12 @@ buildRecordStatsColumns := func(blockId, columnsInfo, alleleMode, productivityMo
 	// Emitted only when a feature was assembled: with a CDR3 key nothing can fail to cover it
 	if !is_undefined(columnsInfo.spanNt) {
 		feature := columnsInfo.assemblingFeatureLabel
-		cols += [col("records-not-covering", "recordsNotCoveringAssemblingFeature",
+		c := col("records-not-covering", "recordsNotCoveringAssemblingFeature",
 			"Discarded: Not Covering " + feature,
 			"Rows discarded because they do not span " + feature + ", among those that had V and J genes and a CDR3.",
-			"default", "96000")]
+			"default", "96000")
+		c.spec.annotations["pl7.app/vdj/assemblingFeature"] = feature
+		cols += [c]
 	}
 	if productivityMode == "from_cdr3_aa" || productivityMode == "from_column_true" || productivityMode == "from_column_or_cdr3_aa" {
 		why := productivityMode == "from_cdr3_aa" ? "their CDR3 aa is missing or has a stop codon or a frameshift" :
@@ -251,6 +268,8 @@ applyXsvType := func(importCfg, datasetSpec) {
 
 export {
 	chainLoci: chainLoci,
+	inChain: inChain,
+	wholeCount: wholeCount,
 	productiveCdr3Aa: productiveCdr3Aa,
 	recordCounts: recordCounts,
 	columnsToSchema: columnsToSchema,

@@ -134,31 +134,8 @@ self.body(func(inputs) {
     df.select(records.exprs...).saveContent("records.tsv")
     df = df.filter(records.kept)
 
-    // Convert numeric columns to Int64 (remove floating points and thousand separators if present)
-    if hasReads {
-        castExpressions := [
-            pt.col("read-count").
-                strReplace(",", "", { replaceAll: true }).
-                strReplace("\\..*", "", { replaceAll: true }).
-                cast("Float64").
-                fillNull(0).
-                cast("Int64").
-                alias("read-count")
-        ]
-        df = df.withColumns(castExpressions...)
-    }
-    if hasUMIs {
-        castExpressions := [
-            pt.col("umi-count").
-                strReplace(",", "", { replaceAll: true }).
-                strReplace("\\..*", "", { replaceAll: true }).
-                cast("Float64").
-                fillNull(0).
-                cast("Int64").
-                alias("umi-count")
-        ]
-        df = df.withColumns(castExpressions...)
-    }
+    if hasReads { df = df.withColumns(processUtils.wholeCount(pt.col("read-count")).alias("read-count")) }
+    if hasUMIs { df = df.withColumns(processUtils.wholeCount(pt.col("umi-count")).alias("umi-count")) }
 
     // Determine primary abundance
     primaryAbundance := hasUMIs ? "umi-count" : "read-count"
