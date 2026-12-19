@@ -65,7 +65,7 @@ Custom:
 - Mapping the framework regions with a CDR3 aa and no CDR3 nt no longer fails the run.
 - `region_not_covered` marks a region not reached and an empty value one of zero length. With CDR3 nt mapped, rows not reaching the keyed region are discarded and counted under `Discarded: Not Covering`; they used to share one blank key per V and J gene. A marker outside the key no longer drops the row.
 - The statistics table reports `Rows Read` and the discards.
-- `Auto-map columns` fills unmapped columns from common header names written by MiXCR, AIRR, Cell Ranger, immunoSEQ and QIAseq.
+- `Suggest columns` fills the empty fields from common header names written by MiXCR, AIRR, Cell Ranger, immunoSEQ and QIAseq. A UMI column it finds becomes the primary count, as in the peptide panel.
 - CDR3 aa and CDR3 nt are no longer both marked required; either one is enough.
 
 Bare set:

@@ -20,6 +20,7 @@ import {
   PlBlockPage,
   PlBtnGhost,
   PlBtnGroup,
+  PlBtnSecondary,
   PlDropdown,
   PlDropdownMulti,
   PlFileDialog,
@@ -27,6 +28,7 @@ import {
   PlMaskIcon24,
   PlSectionSeparator,
   PlSlideModal,
+  PlTooltip,
   usePlDataTableSettingsV2,
 } from "@platforma-sdk/ui-vue";
 import type { ImportedFiles } from "@platforma-sdk/ui-vue";
@@ -351,17 +353,21 @@ function setMapping(key: string, value: string | undefined) {
 }
 
 /** Map each unmapped column whose header matches a known tool's name. Runs on click only, so block data is never written from an output. */
-function autoMap() {
+function suggestColumns() {
   const headers = headerOptions.value.map((o) => o.value);
   const byLower = new Map(headers.map((h) => [h.toLowerCase(), h]));
+  let umiFound = false;
   for (const [key, aliases] of Object.entries(headerAliases)) {
     if (getMapping(key)) continue;
     const found = aliases.map((a) => byLower.get(a.toLowerCase())).find((h) => h !== undefined);
-    if (found !== undefined) setMapping(key, found);
+    if (found === undefined) continue;
+    setMapping(key, found);
+    if (key === "umi-count") umiFound = true;
   }
-  // UMIs only: make them primary. Both: the other one is secondary, or its dropdown stays hidden
+  // A found UMI column is primary, as in the peptide panel; with both counts the other is secondary
   const a = app.model.data;
-  if (!getMapping("read-count") && getMapping("umi-count")) a.primaryCountType = "umi";
+  if (umiFound || (!getMapping("read-count") && getMapping("umi-count")))
+    a.primaryCountType = "umi";
   if (getMapping("read-count") && getMapping("umi-count")) {
     a.secondaryCountType = a.primaryCountType === "umi" ? "read" : "umi";
   }
@@ -537,14 +543,16 @@ watch(
         <template
           v-if="app.model.data.format === 'custom' && !datasetScanning && !datasetBareChains"
         >
-          <PlBtnGhost v-if="headerOptions.length > 0" @click="autoMap">
-            Auto-map columns
-            <template #tooltip>
-              Fill unmapped columns from common header names written by MiXCR, AIRR, Cell Ranger,
-              immunoSEQ and QIAseq. Check the result before running.
-            </template>
-          </PlBtnGhost>
           <PlSectionSeparator>Required columns</PlSectionSeparator>
+          <PlTooltip v-if="headerOptions.length > 0" class="suggest-columns" position="top">
+            <PlBtnSecondary size="small" justify-center @click="suggestColumns"
+              >Suggest columns</PlBtnSecondary
+            >
+            <template #tooltip>
+              Fills the empty fields with columns whose names it recognises. Check the choices
+              before running.
+            </template>
+          </PlTooltip>
           <div class="field-col">
             <PlDropdown
               v-for="f in requiredCanonicalBase"
@@ -707,6 +715,10 @@ watch(
 </template>
 
 <style scoped>
+.suggest-columns {
+  align-self: flex-start;
+  width: fit-content;
+}
 .field-col {
   display: grid;
   grid-template-columns: 1fr;
