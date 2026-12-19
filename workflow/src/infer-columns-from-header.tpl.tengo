@@ -29,7 +29,7 @@ self.body(func(inputs) {
         return {
             columnsInfo: mixcrImport.getColumns(header, {
                 assemblingFeature: inputs.assemblingFeature,
-                notCovered: json.decode(inputs.notCovered.getData())
+                coverage: json.decode(inputs.coverage.getData())
             })
         }
     } else if format == "cellranger" {

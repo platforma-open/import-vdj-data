@@ -88,15 +88,15 @@ self.body(func(inputs) {
     }
     
     // The first file only, as for the header
-    notCovered := undefined
+    coverage := undefined
     if format == "mixcr" || format == "mixcr-sc" {
-        notCovered = profileFile(["--separator", separator == "," ? "comma" : "tab", "--not-covered"], "not-covered.json")
+        coverage = profileFile(["--separator", separator == "," ? "comma" : "tab", "--coverage"], "coverage.json")
     }
 
     columnsInfo := render.create(inferColumnsTpl, {
                         format: format,
                         header: header,
-                        notCovered: notCovered,
+                        coverage: coverage,
                         assemblingFeature: inputs.assemblingFeature,
                         customMapping: inputs.customMapping,
                         primaryCountType: inputs.primaryCountType

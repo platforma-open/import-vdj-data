@@ -48,6 +48,7 @@ import {
 } from "./constants";
 import {
   emptySamplesMessage as buildEmptySamplesMessage,
+  featureDropMessage,
   formatLabel,
   missingColumnsMessage,
 } from "./messages";
@@ -55,10 +56,6 @@ import BareSetForm from "./components/BareSetForm.vue";
 import PeptideForm from "./components/PeptideForm.vue";
 
 const app = useApp();
-
-const emptySamplesMessage = computed(() =>
-  buildEmptySamplesMessage(app.model.outputs.emptyChainSamples),
-);
 
 const secondaryTypeOptions = computed(() => {
   const p = app.model.data.primaryCountType;
@@ -82,14 +79,22 @@ const featureLabel = (f?: string) => assemblingFeatureOptions.find((o) => o.valu
 const featureOptions = computed(() =>
   assemblingFeatureOptions.filter((o) => features.value?.exported.includes(o.value) ?? true),
 );
-/** A saved choice the file lacks: the run keys on another feature. */
-const featureFallback = computed(() => {
+/** A saved choice the file lacks: the run keys on another feature. Or the clones it drops. */
+const featureWarning = computed(() => {
   const chosen = app.model.data.assemblingFeature;
   const used = features.value?.used;
   return chosen && used && chosen !== used
     ? `${featureLabel(chosen)} is not in the file, so clonotypes are keyed on ${featureLabel(used)}.`
-    : undefined;
+    : featureDropMessage(features.value?.coverage, featureLabel(used));
 });
+const emptySamplesMessage = computed(() =>
+  buildEmptySamplesMessage(app.model.outputs.emptyChainSamples, featureLabel(features.value?.used)),
+);
+// Closed alerts reopen when what they say changes
+const featureWarningOpen = ref(true);
+const emptySamplesOpen = ref(true);
+watch(featureWarning, () => (featureWarningOpen.value = true));
+watch(emptySamplesMessage, () => (emptySamplesOpen.value = true));
 
 /** Peptide count tables: no chains, their own mapping panel. */
 const isPeptide = computed(() => modality.value === "peptide");
@@ -482,11 +487,13 @@ watch(
           </template>
         </PlDropdown>
         <PlAlert
-          v-if="(isAirr || isMixcr) && featureFallback"
+          v-if="(isAirr || isMixcr) && featureWarning"
+          v-model="featureWarningOpen"
           type="warn"
+          closeable
           :style="{ width: '100%' }"
         >
-          {{ featureFallback }}
+          {{ featureWarning }}
         </PlAlert>
 
         <PlAlert v-if="datasetBareChains" type="info" :style="{ width: '100%' }">
@@ -680,9 +687,11 @@ watch(
 
     <PlAlert
       v-if="emptySamplesMessage"
+      v-model="emptySamplesOpen"
       type="warn"
       label="No clonotypes imported"
-      :style="{ width: '100%' }"
+      closeable
+      :style="{ width: '100%', whiteSpace: 'pre-line' }"
     >
       {{ emptySamplesMessage }}
     </PlAlert>

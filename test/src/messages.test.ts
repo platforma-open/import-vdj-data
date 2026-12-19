@@ -2,6 +2,7 @@ import { collisionCheckKey, rowReportKey } from "@platforma-open/milaboratories.
 import { describe, expect, test } from "vitest";
 import {
   emptySamplesMessage,
+  featureDropMessage,
   formatLabel,
   identityCollisionMessage,
   missingColumnsMessage,
@@ -123,6 +124,17 @@ describe("ui messages", () => {
   test("empty samples: none is undefined, not an empty string", () => {
     expect(emptySamplesMessage({ emptySamples: [] })).toBeUndefined();
     expect(emptySamplesMessage(undefined)).toBeUndefined();
+  });
+  test("empty samples: those emptied by the region filter name it", () => {
+    expect(emptySamplesMessage({ emptySamples: [], uncoveredSamples: ["S1"] }, "VDJRegion")).toBe(
+      "No clonotypes in S1: the clones do not cover VDJRegion. Assemble by a narrower region, such as CDR3.",
+    );
+  });
+  test("feature drop: only when the region discards clones", () => {
+    expect(featureDropMessage({ rows: 344, dropped: 341 }, "VDJRegion")).toBe(
+      "341 of 344 clones in the first file do not cover VDJRegion and will be discarded.",
+    );
+    expect(featureDropMessage({ rows: 344, dropped: 0 }, "CDR3")).toBe("");
   });
   test("format label falls back to the raw id", () => {
     expect(formatLabel("mixcr")).toBe("MiXCR bulk");

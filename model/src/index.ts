@@ -385,9 +385,14 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
       ?.getDataAsJson<{
         exportedFeatures?: AssemblingFeature[];
         assemblingFeature?: AssemblingFeature;
+        featureCoverage?: { rows: number; dropped: number };
       }>();
     if (info?.exportedFeatures === undefined) return undefined;
-    return { exported: info.exportedFeatures, used: info.assemblingFeature };
+    return {
+      exported: info.exportedFeatures,
+      used: info.assemblingFeature,
+      coverage: info.featureCoverage,
+    };
   })
 
   .retentiveOutput("validationResult", (ctx) => {
@@ -611,39 +616,48 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
       return undefined;
     }
 
-    const countCols = pCols.filter((c) => c.spec.name === "pl7.app/vdj/stat/clonotypeCount");
-    const [firstCol] = countCols;
-    if (firstCol === undefined) {
+    const sumBySample = (name: string) => {
+      const totals = new Map<string | number, number>();
+      for (const col of pCols.filter((c) => c.spec.name === `pl7.app/vdj/stat/${name}`)) {
+        const data = col.data;
+        if (!(data instanceof TreeNodeAccessor) || data.resourceType.name !== RT_JSON) {
+          return undefined;
+        }
+        const json = data.getDataAsJsonOrUndefined<JsonColumnData>();
+        if (json === undefined) {
+          return undefined;
+        }
+        for (const [keyStr, value] of Object.entries(json.data)) {
+          const [sampleId] = JSON.parse(keyStr) as PColumnKey;
+          if (sampleId === undefined) {
+            continue;
+          }
+          const count = typeof value === "number" ? value : 0;
+          totals.set(sampleId, (totals.get(sampleId) ?? 0) + count);
+        }
+      }
+      return totals;
+    };
+
+    const firstCol = pCols.find((c) => c.spec.name === "pl7.app/vdj/stat/clonotypeCount");
+    const totals = sumBySample("clonotypeCount");
+    const notCovering = sumBySample("recordsNotCoveringAssemblingFeature");
+    if (firstCol === undefined || totals === undefined || notCovering === undefined) {
       return undefined;
     }
 
-    const totals = new Map<string | number, number>();
-    for (const col of countCols) {
-      const data = col.data;
-      if (!(data instanceof TreeNodeAccessor) || data.resourceType.name !== RT_JSON) {
-        return undefined;
-      }
-      const json = data.getDataAsJsonOrUndefined<JsonColumnData>();
-      if (json === undefined) {
-        return undefined;
-      }
-      for (const [keyStr, value] of Object.entries(json.data)) {
-        const [sampleId] = JSON.parse(keyStr) as PColumnKey;
-        if (sampleId === undefined) {
-          continue;
-        }
-        const count = typeof value === "number" ? value : 0;
-        totals.set(sampleId, (totals.get(sampleId) ?? 0) + count);
-      }
-    }
-
     const labels = ctx.resultPool.findLabelsForColumnAxis(firstCol.spec, 0);
-    const emptySamples = [...totals.entries()]
-      .filter(([, total]) => total === 0)
-      .map(([sampleId]) => labels?.[sampleId] ?? String(sampleId))
-      .sort((a, b) => a.localeCompare(b));
+    const empty = [...totals.entries()].filter(([, total]) => total === 0);
+    const named = (ids: (string | number)[]) =>
+      ids.map((id) => labels?.[id] ?? String(id)).sort((a, b) => a.localeCompare(b));
+    // Emptied by the region filter rather than by chain filtering
+    const uncovered = empty.filter(([id]) => (notCovering.get(id) ?? 0) > 0).map(([id]) => id);
 
-    return { emptySamples, sampleCount: totals.size };
+    return {
+      emptySamples: named(empty.filter(([id]) => !uncovered.includes(id)).map(([id]) => id)),
+      uncoveredSamples: named(uncovered),
+      sampleCount: totals.size,
+    };
   })
 
   .sections((_ctx) => [{ type: "link", href: "/", label: "Main" }])

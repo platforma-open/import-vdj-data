@@ -17,9 +17,12 @@ Test_fullRegions_areKeyedOnVDJRegion := func() {
 }
 
 Test_regionsSomeClonesMiss_areNotTheDefault := func() {
-	test.isEqual("{FR1Begin:CDR3End}", mixcr.getColumns(header(REGIONS), { notCovered: ["nSeqFR4"] }).assemblingFeature, "FR4 missed")
-	test.isEqual("CDR3", mixcr.getColumns(header(REGIONS), { notCovered: ["nSeqFR1"] }).assemblingFeature, "FR1 missed")
-	test.isEqual("VDJRegion", mixcr.getColumns(header(REGIONS), { assemblingFeature: "VDJRegion", notCovered: ["nSeqFR1"] }).assemblingFeature, "chosen")
+	missing := func(cols) { return { rows: 10, missing: [[cols, 3], [["nSeqFR4", "aaSeqFR4"], 2]] } }
+	test.isEqual("CDR3", mixcr.getColumns(header(REGIONS), { coverage: missing(["nSeqFR1"]) }).assemblingFeature, "FR1 and FR4 missed")
+	info := mixcr.getColumns(header(REGIONS), { assemblingFeature: "VDJRegion", coverage: missing(["nSeqFR1"]) })
+	test.isEqual("VDJRegion", info.assemblingFeature, "chosen")
+	test.isEqual({ rows: 10, dropped: 5 }, info.featureCoverage, "its cost")
+	test.isEqual("{FR1Begin:CDR3End}", mixcr.getColumns(header(REGIONS), { coverage: { rows: 10, missing: [[["nSeqFR4"], 2]] } }).assemblingFeature, "FR4 missed")
 }
 
 Test_exportedFeatures_areWhatTheFileSpans := func() {

@@ -21,11 +21,12 @@ without pulling a dataframe engine into a step that only counts characters.
 
 Two lighter modes for a dataset's files: `--headers-manifest` adds the header row (first line
 only) of every file a JSON manifest lists, by sample, `--first-line` writes the input's first
-line and profiles nothing, and `--not-covered` lists the columns where MiXCR wrote region_not_covered. Every
+line and profiles nothing, and `--coverage` counts the rows by the columns where MiXCR wrote region_not_covered. Every
 file is read through gzip when it starts with the gzip magic bytes, whatever its name.
 """
 
 import argparse
+import collections
 import csv
 import gzip
 import io
@@ -118,12 +119,18 @@ def first_line(path: str) -> str:
         return f.readline().rstrip("\r\n")
 
 
-def not_covered(path: str, separator: str) -> list[str]:
+def coverage(path: str, separator: str) -> dict:
     # MiXCR never quotes, and writes quality 1 as a bare "
     with open_text(path) as f:
         reader = csv.reader(f, delimiter=separator, quoting=csv.QUOTE_NONE)
         headers = next(reader, [])
-        return sorted({h for row in reader for h, v in zip(headers, row) if v == "region_not_covered"})
+        rows, missing = 0, collections.Counter()
+        for row in reader:
+            rows += 1
+            cols = tuple(h for h, v in zip(headers, row) if v == "region_not_covered")
+            if cols:
+                missing[cols] += 1
+    return {"rows": rows, "missing": [[list(c), n] for c, n in sorted(missing.items())]}
 
 
 def profile(path: str, separator: str, min_length: int = MIN_DOMAIN_LENGTH) -> dict:
@@ -211,7 +218,7 @@ def main() -> None:
     )
     p.add_argument("--first-line", metavar="OUT", help="Write the input's first line here and stop")
     p.add_argument(
-        "--not-covered", metavar="OUT", help="Write the region_not_covered columns as JSON and stop"
+        "--coverage", metavar="OUT", help="Write the row count by region_not_covered columns as JSON and stop"
     )
     args = p.parse_args()
 
@@ -223,12 +230,12 @@ def main() -> None:
     if not args.separator:
         raise SystemExit("--separator is required unless --first-line is given")
     separator = resolve_separator(args.separator)
-    if args.not_covered:
-        with open(args.not_covered, "w") as f:
-            json.dump(not_covered(args.input, separator), f)
+    if args.coverage:
+        with open(args.coverage, "w") as f:
+            json.dump(coverage(args.input, separator), f)
         return
     if not args.output:
-        raise SystemExit("--output is required unless --first-line or --not-covered is given")
+        raise SystemExit("--output is required unless --first-line or --coverage is given")
 
     result = profile(args.input, separator, args.min_sequence_length)
     if args.headers_manifest:

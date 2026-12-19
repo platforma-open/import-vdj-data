@@ -48,11 +48,27 @@ export function formatLabel(format: string | undefined): string {
  * every sample kept something, which is the caller's signal not to raise a banner at all.
  */
 export function emptySamplesMessage(
-  found: { emptySamples?: string[] } | undefined,
+  found: { emptySamples?: string[]; uncoveredSamples?: string[] } | undefined,
+  feature?: string,
 ): string | undefined {
   const empty = found?.emptySamples ?? [];
-  if (empty.length === 0) return undefined;
-  return `After receptor chain filtering, no clonotypes found in sample(s) ${andMore(empty, EMPTY_SAMPLES_SHOWN)}`;
+  const uncovered = found?.uncoveredSamples ?? [];
+  const lines = [
+    empty.length > 0 &&
+      `After receptor chain filtering, no clonotypes found in sample(s) ${andMore(empty, EMPTY_SAMPLES_SHOWN)}`,
+    uncovered.length > 0 &&
+      `No clonotypes in ${andMore(uncovered, EMPTY_SAMPLES_SHOWN)}: the clones do not cover ${feature ?? "the chosen region"}. Assemble by a narrower region, such as CDR3.`,
+  ];
+  return lines.filter(Boolean).join("\n") || undefined;
+}
+
+/** Clones of the first file the chosen region discards before the run. Empty when none. */
+export function featureDropMessage(
+  coverage: { rows: number; dropped: number } | undefined,
+  feature: string | undefined,
+): string {
+  if (!coverage?.dropped || !feature) return "";
+  return `${coverage.dropped} of ${coverage.rows} clones in the first file do not cover ${feature} and will be discarded.`;
 }
 
 /** The dataset does not carry the columns its declared format needs. Empty when it does. */
