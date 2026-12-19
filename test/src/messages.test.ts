@@ -138,7 +138,7 @@ describe("ui messages", () => {
   });
   test("feature drop: only when the region discards clones", () => {
     expect(featureDropMessage({ rows: 344, dropped: 341 }, "VDJRegion")).toBe(
-      "341 of 344 clones in the first file do not cover VDJRegion and will be discarded.",
+      "341 of 344 clones do not cover VDJRegion and will be discarded.",
     );
     expect(featureDropMessage({ rows: 344, dropped: 0 }, "CDR3")).toBe("");
   });

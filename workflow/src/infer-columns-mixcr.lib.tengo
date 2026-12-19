@@ -125,7 +125,7 @@ getColumns := func(header, ...opts) {
 	spanFor := func(feature, suffix) { return common.spanFor(columnMapping, feature, suffix) }
 	exported := common.exportedFeatures(columnMapping)
 	coverage := is_undefined(options.coverage) ? { rows: 0, missing: [] } : options.coverage
-	// Clones of the first file that miss a region of f: contig-extended exports write region_not_covered there
+	// Clones that miss a region of f: contig-extended exports write region_not_covered there
 	dropped := func(f) {
 		span := {}
 		for id in spanFor(f, "-nt") { span[columnMapping[id]] = true }

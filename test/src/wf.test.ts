@@ -100,9 +100,10 @@ async function statCounts(
     if (s.type !== "column" || !s.spec.name.startsWith("pl7.app/vdj/stat/")) continue;
     const [vector] = await driver.getData(handle, [i]);
     const receptor = s.spec.domain?.["pl7.app/vdj/receptor"];
-    const value = (vector.data as ArrayLike<unknown>)[0];
+    // Summed over samples
+    const values = Array.from(vector.data as ArrayLike<unknown>).filter((v) => v != null);
     found[s.spec.name.slice("pl7.app/vdj/stat/".length) + (receptor ? `.${receptor}` : "")] =
-      value === null || value === undefined ? null : Number(value);
+      values.length === 0 ? null : values.reduce((n: number, v) => n + Number(v), 0);
   }
   return found;
 }
@@ -1361,10 +1362,11 @@ async function loadAsset(
   project: BlockTestCtx["rawPrj"],
   helpers: BlockTestCtx["helpers"],
   ml: { driverKit: { pFrameDriver: StatsDriver } },
-  asset: string,
+  assets: string | string[],
 ) {
   const sndBlockId = await project.addBlock("Samples & Data", SamplesAndDataBlockPointer);
-  const sampleId = uniquePlId();
+  // One sample per file
+  const files = [assets].flat().map((asset) => ({ id: uniquePlId(), asset }));
   await project.mutateBlockStorage(sndBlockId, {
     operation: "update-block-data",
     value: {
@@ -1372,17 +1374,24 @@ async function loadAsset(
       h5adFilesToPreprocess: [],
       seuratFilesToPreprocess: [],
       metadata: [],
-      sampleIds: [sampleId],
+      sampleIds: files.map((f) => f.id),
       sampleLabelColumnLabel: "Sample Name",
-      sampleLabels: { [sampleId]: asset },
+      sampleLabels: Object.fromEntries(files.map((f) => [f.id, f.asset])),
       datasets: [
         {
           id: uniquePlId(),
-          label: asset,
+          label: files[0].asset,
           content: {
             type: "Xsv",
             xsvType: "tsv",
-            data: { [sampleId]: await helpers.getLocalFileHandle(`./assets/${asset}`) },
+            data: Object.fromEntries(
+              await Promise.all(
+                files.map(async (f) => [
+                  f.id,
+                  await helpers.getLocalFileHandle(`./assets/${f.asset}`),
+                ]),
+              ),
+            ),
           },
         },
       ],
@@ -1447,6 +1456,22 @@ blockTest(
       recordsNotProductive: 1,
       clonotypeCount: 3,
     });
+  },
+);
+
+// One sample covers every region, the other has clones that miss FR1 or CDR3: whichever file comes
+// first, the default region is CDR3, so no sample loses clones.
+blockTest(
+  "keys MiXCR by default on a region the clones of every sample cover",
+  { timeout: 600000 },
+  async ({ rawPrj: project, helpers, expect, ml }) => {
+    const importWith = await loadAsset(project, helpers, ml, [
+      "mixcr-regions-covered.tsv",
+      "mixcr-regions.tsv",
+    ]);
+    const byDefault = await importWith({ format: "mixcr", chains: ["IGHeavy"] });
+    expect(byDefault).toMatchObject({ recordCount: 9, recordsWithoutCdr3: 1 });
+    expect(byDefault.recordsNotCoveringAssemblingFeature).toBeUndefined();
   },
 );
 

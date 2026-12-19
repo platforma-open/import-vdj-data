@@ -63,13 +63,13 @@ export function emptySamplesMessage(
   return lines.filter(Boolean).join("\n") || undefined;
 }
 
-/** Clones of the first file the chosen region discards before the run. Empty when none. */
+/** Clones the chosen region discards, counted before the run. Empty when none. */
 export function featureDropMessage(
   coverage: { rows: number; dropped: number } | undefined,
   feature: string | undefined,
 ): string {
   if (!coverage?.dropped || !feature) return "";
-  return `${coverage.dropped} of ${coverage.rows} clones in the first file do not cover ${feature} and will be discarded.`;
+  return `${coverage.dropped} of ${coverage.rows} clones do not cover ${feature} and will be discarded.`;
 }
 
 /** The dataset does not carry the columns its declared format needs. Empty when it does. */
