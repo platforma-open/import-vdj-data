@@ -642,16 +642,34 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
     const firstCol = pCols.find((c) => c.spec.name === "pl7.app/vdj/stat/clonotypeCount");
     const totals = sumBySample("clonotypeCount");
     const notCovering = sumBySample("recordsNotCoveringAssemblingFeature");
-    if (firstCol === undefined || totals === undefined || notCovering === undefined) {
+    // The filters before the region filter, which leave it the rest of Rows Read
+    const before = [
+      "recordCount",
+      "recordsNotCell",
+      "recordsWithoutVGene",
+      "recordsWithoutJGene",
+      "recordsWithoutCdr3",
+    ].map(sumBySample);
+    if (
+      firstCol === undefined ||
+      totals === undefined ||
+      notCovering === undefined ||
+      before.includes(undefined)
+    ) {
       return undefined;
     }
+    const [read, ...discarded] = before as Map<string | number, number>[];
+    const reached = (id: string | number) =>
+      discarded.reduce((n, d) => n - (d.get(id) ?? 0), read.get(id) ?? 0);
 
     const labels = ctx.resultPool.findLabelsForColumnAxis(firstCol.spec, 0);
     const empty = [...totals.entries()].filter(([, total]) => total === 0);
     const named = (ids: (string | number)[]) =>
       ids.map((id) => labels?.[id] ?? String(id)).sort((a, b) => a.localeCompare(b));
-    // Emptied by the region filter rather than by chain filtering
-    const uncovered = empty.filter(([id]) => (notCovering.get(id) ?? 0) > 0).map(([id]) => id);
+    // Emptied by the region filter: it discarded every row that reached it
+    const uncovered = empty
+      .filter(([id]) => (notCovering.get(id) ?? 0) > 0 && notCovering.get(id) === reached(id))
+      .map(([id]) => id);
 
     return {
       emptySamples: named(empty.filter(([id]) => !uncovered.includes(id)).map(([id]) => id)),

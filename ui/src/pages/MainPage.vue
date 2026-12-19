@@ -79,13 +79,15 @@ const featureLabel = (f?: string) => assemblingFeatureOptions.find((o) => o.valu
 const featureOptions = computed(() =>
   assemblingFeatureOptions.filter((o) => features.value?.exported.includes(o.value) ?? true),
 );
-/** A saved choice the file lacks: the run keys on another feature. Or the clones it drops. */
+/** A chosen region the file lacks, or the clones it drops once prerun has measured it. */
 const featureWarning = computed(() => {
   const chosen = app.model.data.assemblingFeature;
-  const used = features.value?.used;
-  return chosen && used && chosen !== used
-    ? `${featureLabel(chosen)} is not in the file, so clonotypes are keyed on ${featureLabel(used)}.`
-    : featureDropMessage(features.value?.coverage, featureLabel(used));
+  const f = features.value;
+  if (!chosen || !f) return "";
+  if (!f.exported.includes(chosen)) {
+    return `${featureLabel(chosen)} is not in the file, so clonotypes are keyed on ${featureLabel(f.used)}.`;
+  }
+  return f.used === chosen ? featureDropMessage(f.coverage, featureLabel(chosen)) : "";
 });
 const emptySamplesMessage = computed(() =>
   buildEmptySamplesMessage(app.model.outputs.emptyChainSamples, featureLabel(features.value?.used)),
