@@ -88,10 +88,6 @@ self.body(func(inputs) {
 	}
 	df = df.withColumns(processUtils.wholeCount(count).alias("read-count"))
 
-	// A stated locus names the chain; otherwise the genes do
-	df = df.withColumns((m["locus"] != undefined ?
-		pt.concatStr([value("locus"), pt.col("v-gene"), pt.col("j-gene")], {delimiter: " "}) :
-		pt.concatStr([pt.col("v-gene"), pt.col("j-gene")], {delimiter: " "})).strToUpper().alias("chain-source"))
 
 	records := processUtils.recordCounts("v-gene", [["records-no-v", pt.col("v-gene").neq("")],
 		["records-no-j", pt.col("j-gene").neq("")], ["records-not-productive", processUtils.productiveCdr3Aa()]])
@@ -105,8 +101,9 @@ self.body(func(inputs) {
 						hash("sha256", "base64_alphanumeric", 120).
 						alias("clonotypeKey")
 
+	// The J gene names the chain: alpha and delta share V genes, and a kept row always has a J
 	for chain in chains {
-		chainDf := df.filter(processUtils.inChain(pt.col("chain-source"), chain))
+		chainDf := df.filter(processUtils.inChain(pt.col("j-gene"), chain))
 
 		chainDf = chainDf.withColumns(pt.col("v-begin").cast("Int32").alias("v-begin"))
 		chainDf = chainDf.withColumns(

@@ -442,9 +442,10 @@ self.body(func(inputs) {
 	})
 	clonotypeKeyExpr := pt.concatStr(keyComponents, { delimiter: "#" }).hash("sha256", "base64_alphanumeric", 120).alias("clonotypeKey")
 
-	// Chain filtering (prefixes) uses either top-chains or v-gene when available.
-	chainColumn := columnsInfo.columnMapping["top-chains"] != undefined ? "top-chains" : "v-gene"
-	// A stated locus wins over the V gene; Multi, None and the like fall back to it
+	// MiXCR's top chains, else the J gene: alpha and delta share V genes, not J genes
+	chainColumn := columnsInfo.columnMapping["top-chains"] != undefined ? "top-chains" :
+		columnsInfo.columnMapping["j-gene"] != undefined ? "j-gene" : "v-gene"
+	// A stated locus wins; Multi, None and the like fall back to the gene
 	if columnsInfo.columnMapping["locus"] != undefined {
 		locus := pt.col("locus").fillNull("").strToUpper()
 		isLocus := undefined

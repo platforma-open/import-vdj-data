@@ -1492,6 +1492,20 @@ blockTest(
   },
 );
 
+// A delta rearrangement on a V gene alpha shares: its J gene keeps it out of the alpha results.
+blockTest(
+  "imports immunoSEQ chains by the J gene, not a V gene two loci share",
+  { timeout: 600000 },
+  async ({ rawPrj: project, helpers, expect, ml }) => {
+    const importWith = await loadAsset(project, helpers, ml, "immunoseq-alpha-delta.tsv");
+    expect(await importWith({ format: "immunoSeq", chains: ["TCRAlpha"] })).toMatchObject({
+      recordCount: 2,
+      clonotypeCount: 1,
+      readCount: 7,
+    });
+  },
+);
+
 // QIAseq's clonotypes table without its analytical-threshold column: the least strict UMI threshold
 // is the count. Two good alpha rows, one beta row, one alpha row with a stop codon and one with no V call.
 // One alpha row repeats another with its second call dropped (V14D-3/DV8V14N-3): the two are one clonotype.
