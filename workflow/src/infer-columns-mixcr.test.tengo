@@ -16,13 +16,20 @@ Test_fullRegions_areKeyedOnVDJRegion := func() {
 	test.isEqual(["vdj-nt", "v-gene", "j-gene"], info.clonotypeKeyColumns, "key")
 }
 
-Test_regionsSomeClonesMiss_areNotTheDefault := func() {
-	missing := func(cols) { return { rows: 10, missing: [[cols, 3], [["nSeqFR4", "aaSeqFR4"], 2]] } }
-	test.isEqual("CDR3", mixcr.getColumns(header(REGIONS), { coverage: missing(["nSeqFR1"]) }).assemblingFeature, "FR1 and FR4 missed")
-	info := mixcr.getColumns(header(REGIONS), { assemblingFeature: "VDJRegion", coverage: missing(["nSeqFR1"]) })
-	test.isEqual("VDJRegion", info.assemblingFeature, "chosen")
-	test.isEqual({ rows: 10, dropped: 5 }, info.featureCoverage, "its cost")
-	test.isEqual("{FR1Begin:CDR3End}", mixcr.getColumns(header(REGIONS), { coverage: { rows: 10, missing: [[["nSeqFR4"], 2]] } }).assemblingFeature, "FR4 missed")
+Test_widestRegion_isTheDefaultUnlessItDropsOverOnePercent := func() {
+	feature := func(missing) { return mixcr.getColumns(header(REGIONS), { coverage: { rows: 1000, missing: missing } }) }
+	info := feature([[["nSeqFR1"], 10]])
+	test.isEqual("VDJRegion", info.assemblingFeature, "1% missed")
+	test.isEqual({ rows: 1000, dropped: 10 }, info.featureCoverage, "its cost")
+	test.isEqual("CDR3", feature([[["nSeqFR1"], 11]]).assemblingFeature, "FR1 over 1% missed")
+	test.isEqual("{FR1Begin:CDR3End}", feature([[["nSeqFR4"], 11]]).assemblingFeature, "FR4 over 1% missed")
+	// Clones without a CDR3 count neither as missed nor in the share
+	info = feature([[["nSeqFR1", "nSeqCDR3"], 500], [["nSeqFR1"], 5]])
+	test.isEqual("VDJRegion", info.assemblingFeature, "no CDR3")
+	test.isEqual({ rows: 500, dropped: 5 }, info.featureCoverage, "no CDR3, its cost")
+	chosen := mixcr.getColumns(header(REGIONS), { assemblingFeature: "VDJRegion", coverage: { rows: 10, missing: [[["nSeqFR1"], 3]] } })
+	test.isEqual("VDJRegion", chosen.assemblingFeature, "chosen")
+	test.isEqual({ rows: 10, dropped: 3 }, chosen.featureCoverage, "chosen, its cost")
 }
 
 Test_exportedFeatures_areWhatTheFileSpans := func() {

@@ -89,6 +89,8 @@ sourceAliases := {
 
 // Widest first: what is keyed on when the scientist did not choose
 AUTO_FEATURES := ["VDJRegion", "{FR1Begin:CDR3End}"]
+// Like MiXCR, the default discards the clones that miss it, unless they are more than this share
+MAX_DROPPED_PERCENT := 1
 
 getColumns := func(header, ...opts) {
 	options := len(opts) > 0 && !is_undefined(opts[0]) ? opts[0] : {}
@@ -125,26 +127,33 @@ getColumns := func(header, ...opts) {
 	spanFor := func(feature, suffix) { return common.spanFor(columnMapping, feature, suffix) }
 	exported := common.exportedFeatures(columnMapping)
 	coverage := is_undefined(options.coverage) ? { rows: 0, missing: [] } : options.coverage
-	// Clones that miss a region of f: contig-extended exports write region_not_covered there
+	// Contig-extended exports write region_not_covered where a clone stops short
+	hits := func(m, cols) {
+		for h in m[0] { if cols[h] { return true } }
+		return false
+	}
+	// Clones without a CDR3 are discarded before any region, so they count for none
+	cdr3 := {}
+	for id in ["cdr3-nt", "cdr3-aa"] { if columnMapping[id] != undefined { cdr3[columnMapping[id]] = true } }
+	withCdr3 := coverage.rows
+	for m in coverage.missing { if hits(m, cdr3) { withCdr3 -= m[1] } }
 	dropped := func(f) {
 		span := {}
 		for id in spanFor(f, "-nt") { span[columnMapping[id]] = true }
 		n := 0
-		for m in coverage.missing {
-			for h in m[0] { if span[h] { n += m[1]; break } }
-		}
+		for m in coverage.missing { if hits(m, span) && !hits(m, cdr3) { n += m[1] } }
 		return n
 	}
-	coveredByAll := func(f) { return !is_undefined(spanFor(f, "-nt")) && dropped(f) == 0 }
+	fits := func(f) { return !is_undefined(spanFor(f, "-nt")) && dropped(f) * 100 <= withCdr3 * MAX_DROPPED_PERCENT }
 
-	// The chosen feature when the file carries it; otherwise the widest one every clone covers, or CDR3
+	// The chosen feature when the file carries it; otherwise the widest one that fits, or CDR3
 	feature := "CDR3"
 	requested := options.assemblingFeature
 	if !is_undefined(requested) && !is_undefined(assemblingFeatures[requested]) && !is_undefined(spanFor(requested, "-nt")) {
 		feature = requested
 	} else {
 		for f in AUTO_FEATURES {
-			if feature == "CDR3" && coveredByAll(f) { feature = f }
+			if feature == "CDR3" && fits(f) { feature = f }
 		}
 	}
 	// An exported VDJRegion would collide with a narrower span assembled under the same column
@@ -221,7 +230,8 @@ getColumns := func(header, ...opts) {
 		assemblingFeature: feature,
 		assemblingFeatureLabel: assemblingFeatureLabels[feature],
 		exportedFeatures: exported,
-		featureCoverage: { rows: coverage.rows, dropped: feature == "CDR3" ? 0 : dropped(feature) },
+		requestedFeature: requested,
+		featureCoverage: { rows: withCdr3, dropped: feature == "CDR3" ? 0 : dropped(feature) },
 		spanNt: spanNt,
 		spanAa: spanAa
 	}

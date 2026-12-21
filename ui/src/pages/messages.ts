@@ -63,7 +63,7 @@ export function emptySamplesMessage(
   return lines.filter(Boolean).join("\n") || undefined;
 }
 
-/** Clones the chosen region discards, counted before the run. Empty when none. */
+/** Clones the region discards, counted before the run. Empty when none. */
 export function featureDropMessage(
   coverage: { rows: number; dropped: number } | undefined,
   feature: string | undefined,

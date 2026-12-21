@@ -81,15 +81,15 @@ const featureLabel = (f?: string) => assemblingFeatureOptions.find((o) => o.valu
 const featureOptions = computed(() =>
   assemblingFeatureOptions.filter((o) => features.value?.exported.includes(o.value) ?? true),
 );
-/** A chosen region the file lacks, or the clones it drops once prerun has measured it. */
+/** A chosen region the file lacks, or the clones the region drops once prerun has measured the choice. */
 const featureWarning = computed(() => {
-  const chosen = app.model.data.assemblingFeature;
+  const chosen = app.model.data.assemblingFeature ?? undefined;
   const f = features.value;
-  if (!chosen || !f) return "";
-  if (!f.exported.includes(chosen)) {
+  if (!f) return "";
+  if (chosen && !f.exported.includes(chosen)) {
     return `${featureLabel(chosen)} is not in the file, so clonotypes are keyed on ${featureLabel(f.used)}.`;
   }
-  return f.used === chosen ? featureDropMessage(f.coverage, featureLabel(chosen)) : "";
+  return f.requested === chosen ? featureDropMessage(f.coverage, featureLabel(f.used)) : "";
 });
 const emptySamplesMessage = computed(() =>
   buildEmptySamplesMessage(app.model.outputs.emptyChainSamples),

@@ -385,12 +385,15 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
       ?.getDataAsJson<{
         exportedFeatures?: AssemblingFeature[];
         assemblingFeature?: AssemblingFeature;
+        requestedFeature?: AssemblingFeature | null;
         featureCoverage?: { rows: number; dropped: number };
       }>();
     if (info?.exportedFeatures === undefined) return undefined;
     return {
       exported: info.exportedFeatures,
       used: info.assemblingFeature,
+      // What prerun was given, to tell its result for the current choice from an earlier one
+      requested: info.requestedFeature ?? undefined,
       coverage: info.featureCoverage,
     };
   })

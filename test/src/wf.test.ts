@@ -1434,13 +1434,13 @@ async function loadAsset(
 // Rows: two IGHV1-69 clones differing only in FR1 (CDR1 empty), one missing FR1, one missing CDR3,
 // one with a stop codon.
 blockTest(
-  "imports a MiXCR export by the widest region every clone covers, or by the one asked for",
+  "imports a MiXCR export by the widest region few clones miss, or by the one asked for",
   { timeout: 600000 },
   async ({ rawPrj: project, helpers, expect, ml }) => {
     const importWith = await loadAsset(project, helpers, ml, "mixcr-regions.tsv");
     const mixcr = { format: "mixcr", chains: ["IGHeavy"] };
 
-    // A clone misses FR1, so the key is CDR3: that clone joins its CDR3, as do the two FR1 variants
+    // One of five clones with a CDR3 misses FR1, over 1%, so the key is CDR3: the FR1 variants join
     const byDefault = await importWith(mixcr);
     expect(byDefault).toMatchObject({
       recordCount: 6,
@@ -1459,10 +1459,10 @@ blockTest(
   },
 );
 
-// One sample covers every region, the other has clones that miss FR1 or CDR3: whichever file comes
-// first, the default region is CDR3, so no sample loses clones.
+// One sample covers every region, the other has a clone that misses FR1: over 1% of the dataset's
+// clones with a CDR3, so whichever file comes first, the default region is CDR3.
 blockTest(
-  "keys MiXCR by default on a region the clones of every sample cover",
+  "picks the default MiXCR region from the clones of every sample",
   { timeout: 600000 },
   async ({ rawPrj: project, helpers, expect, ml }) => {
     const importWith = await loadAsset(project, helpers, ml, [
