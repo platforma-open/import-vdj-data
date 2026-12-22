@@ -31,6 +31,7 @@
 
 self := import("@platforma-sdk/workflow-tengo:tpl.light")
 exec := import("@platforma-sdk/workflow-tengo:exec")
+memory := import(":resources")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 maps := import("@platforma-sdk/workflow-tengo:maps")
 text := import("text")
@@ -79,8 +80,7 @@ self.body(func(inputs) {
 
 	fastaCmd := exec.builder().
 		software(fastaSw).
-		cpu(1).
-		mem("4GiB").
+		resources(memory.fasta).
 		addFile("input.tsv", inputTsv).
 		arg("--input_tsv").arg("input.tsv").
 		arg("--key_column").arg(keyColumn).
@@ -127,8 +127,7 @@ self.body(func(inputs) {
 
 	regionsBuilder := exec.builder().
 		software(regionsSw).
-		cpu(1).
-		mem("4GiB").
+		resources(memory.regions).
 		addFile("input.tsv", inputTsv).
 		arg("--input_tsv").arg("input.tsv").
 		arg("--key_column").arg(keyColumn).

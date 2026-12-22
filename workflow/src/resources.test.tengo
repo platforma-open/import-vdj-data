@@ -1,0 +1,21 @@
+test := import("@platforma-sdk/workflow-tengo:test")
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+units := import("@platforma-sdk/workflow-tengo:units")
+resources := import(":resources")
+
+TestAnnotationMemory := func() {
+	for spec in [resources.fasta, resources.regions] {
+		test.isEqual(1, spec.onCPU.cpu)
+		ram := spec.onCPU.ram
+		test.isEqual(4 * units.GiB, f.fallbackOf(ram))
+		ast := f.resolveAst(ram, {}, ["input.tsv"])
+		test.isEqual(4 * units.GiB, f.evaluateResource(ast, { size: func(files) { return 1 } }, "ram"))
+	}
+
+	// Each file contributes 1 GiB. The second pass must include all three.
+	resolver := { size: func(files) { return len(files) * units.GiB } }
+	fasta := f.resolveAst(resources.fasta.onCPU.ram, {}, ["input.tsv"])
+	regions := f.resolveAst(resources.regions.onCPU.ram, {}, ["input.tsv", "a.csv", "b.csv"])
+	test.isEqual(8 * units.GiB, f.evaluateResource(fasta, resolver, "ram"))
+	test.isEqual(76 * units.GiB, f.evaluateResource(regions, resolver, "ram"))
+}
