@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { Modality } from "@platforma-open/milaboratories.import-vdj.model";
 import {
+  CHAIN_SLOT_LABELS,
+  CHAIN_SLOTS,
   forgetMappedColumns,
   forgetPeptideColumns,
   modalityOf,
@@ -18,6 +20,7 @@ import {
   PlBlockPage,
   PlBtnGhost,
   PlBtnGroup,
+  PlBtnSecondary,
   PlDropdown,
   PlDropdownMulti,
   PlFileDialog,
@@ -25,6 +28,7 @@ import {
   PlMaskIcon24,
   PlSectionSeparator,
   PlSlideModal,
+  PlTooltip,
   usePlDataTableSettingsV2,
 } from "@platforma-sdk/ui-vue";
 import type { ImportedFiles } from "@platforma-sdk/ui-vue";
@@ -35,6 +39,7 @@ import {
   chainsOptions,
   countTypeOptions,
   formatOptionsByModality,
+  headerAliases,
   LOAD_FROM_FILE,
   modalityOptions,
   optionalCanonical,
@@ -45,6 +50,7 @@ import {
 } from "./constants";
 import {
   emptySamplesMessage as buildEmptySamplesMessage,
+  featureDropMessage,
   formatLabel,
   missingColumnsMessage,
 } from "./messages";
@@ -53,10 +59,6 @@ import PeptideForm from "./components/PeptideForm.vue";
 
 const app = useApp();
 
-const emptySamplesMessage = computed(() =>
-  buildEmptySamplesMessage(app.model.outputs.emptyChainSamples),
-);
-
 const secondaryTypeOptions = computed(() => {
   const p = app.model.data.primaryCountType;
   if (p === "read") return [{ label: "UMIs", value: "umi" }];
@@ -64,12 +66,39 @@ const secondaryTypeOptions = computed(() => {
   return countTypeOptions;
 });
 
-// The AIRR formats alone: every other format's producer states its own assembling feature
+// AIRR, bulk or single-cell
 const isAirr = computed(
   () => app.model.data.format === "airr" || app.model.data.format === "airr-sc",
 );
+const isMixcr = computed(
+  () => app.model.data.format === "mixcr" || app.model.data.format === "mixcr-sc",
+);
 
 const modality = computed(() => modalityOf(app.model.data));
+
+const features = computed(() => app.model.outputs.assemblingFeatures);
+const featureLabel = (f?: string) => assemblingFeatureOptions.find((o) => o.value === f)?.label;
+const featureOptions = computed(() =>
+  assemblingFeatureOptions.filter((o) => features.value?.exported.includes(o.value) ?? true),
+);
+/** A chosen region the file lacks, or the clones the region drops once prerun has measured the choice. */
+const featureWarning = computed(() => {
+  const chosen = app.model.data.assemblingFeature ?? undefined;
+  const f = features.value;
+  if (!f) return "";
+  if (chosen && !f.exported.includes(chosen)) {
+    return `${featureLabel(chosen)} is not in the file, so clonotypes are keyed on ${featureLabel(f.used)}.`;
+  }
+  return f.requested === chosen ? featureDropMessage(f.coverage, featureLabel(f.used)) : "";
+});
+const emptySamplesMessage = computed(() =>
+  buildEmptySamplesMessage(app.model.outputs.emptyChainSamples),
+);
+// Closed alerts reopen when what they say changes
+const featureWarningOpen = ref(true);
+const emptySamplesOpen = ref(true);
+watch(featureWarning, () => (featureWarningOpen.value = true));
+watch(emptySamplesMessage, () => (emptySamplesOpen.value = true));
 
 /** Peptide count tables: no chains, their own mapping panel. */
 const isPeptide = computed(() => modality.value === "peptide");
@@ -94,7 +123,26 @@ const isSingleCell = computed(
     app.model.data.format === "airr-sc",
 );
 
+/**
+ * A bare set on the dataset door, which only init params can set up. It imports the chains its
+ * columns are mapped to, so the chain picker and the custom mapping do not apply.
+ */
+const datasetBareChains = computed(() => {
+  const bare = app.model.data.bareSet;
+  if (loadFromFile.value || app.model.data.format !== "custom" || bare === undefined) return "";
+  return (CHAIN_SLOTS[bare.chainSelection] ?? []).map((c) => CHAIN_SLOT_LABELS[c]).join(", ");
+});
+
+// Keyed on the set of stat columns: a saved layout fixes column order and visibility, so a run
+// with different columns starts from their defaults instead of appending them unordered.
+const statsSourceId = computed(() => {
+  const columns = app.model.outputs.statColumns;
+  if (columns === undefined) return undefined;
+  return columns.map((c) => c.name + JSON.stringify(c.domain)).sort();
+});
+
 const tableSettings = usePlDataTableSettingsV2({
+  sourceId: () => statsSourceId.value,
   model: () => app.model.outputs.stats,
 });
 
@@ -304,6 +352,27 @@ function setMapping(key: string, value: string | undefined) {
   else a.customMapping[key] = value;
 }
 
+/** Map each unmapped column whose header matches a known tool's name. Runs on click only, so block data is never written from an output. */
+function suggestColumns() {
+  const headers = headerOptions.value.map((o) => o.value);
+  const byLower = new Map(headers.map((h) => [h.toLowerCase(), h]));
+  let umiFound = false;
+  for (const [key, aliases] of Object.entries(headerAliases)) {
+    if (getMapping(key)) continue;
+    const found = aliases.map((a) => byLower.get(a.toLowerCase())).find((h) => h !== undefined);
+    if (found === undefined) continue;
+    setMapping(key, found);
+    if (key === "umi-count") umiFound = true;
+  }
+  // A found UMI column is primary, as in the peptide panel; with both counts the other is secondary
+  const a = app.model.data;
+  if (umiFound || (!getMapping("read-count") && getMapping("umi-count")))
+    a.primaryCountType = "umi";
+  if (getMapping("read-count") && getMapping("umi-count")) {
+    a.secondaryCountType = a.primaryCountType === "umi" ? "read" : "umi";
+  }
+}
+
 const validationResult = computed(() => app.model.outputs.validationResult);
 
 const validationMessage = computed(() => missingColumnsMessage(validationResult.value));
@@ -407,32 +476,56 @@ watch(
         />
 
         <PlDropdown
-          v-if="isAirr"
+          v-if="isAirr || isMixcr"
           v-model="app.model.data.assemblingFeature"
-          :options="assemblingFeatureOptions"
+          :options="featureOptions"
           label="Assemble clonotypes by"
-          placeholder="CDR3"
+          :placeholder="
+            featureLabel(features?.used) ??
+            (isMixcr ? 'Widest region, if under 1% of clones miss it' : 'CDR3')
+          "
+          clearable
         >
           <template #tooltip>
             Which regions of the receptor the sequencing covers. Rearrangements not covering it are
             discarded and counted.
+            <template v-if="isMixcr">
+              Left empty, MiXCR clones are keyed on the widest of VDJRegion and FR1 - CDR3, and the
+              clones that miss it are discarded. If those are over 1% of the clones with a CDR3, a
+              narrower region is used, down to CDR3.
+            </template>
           </template>
         </PlDropdown>
+        <PlAlert
+          v-if="(isAirr || isMixcr) && featureWarning"
+          v-model="featureWarningOpen"
+          type="warn"
+          closeable
+          :style="{ width: '100%' }"
+        >
+          {{ featureWarning }}
+        </PlAlert>
 
-        <PlDropdownMulti
-          v-if="!isPeptide && !isSingleCell"
-          v-model="app.model.data.chains"
-          :options="chainsOptions"
-          label="Chains to import"
-          required
-        />
-        <PlDropdownMulti
-          v-else-if="!isPeptide"
-          v-model="selectedReceptors"
-          :options="receptorOptions"
-          label="Immune receptors"
-          required
-        />
+        <PlAlert v-if="datasetBareChains" type="info" :style="{ width: '100%' }">
+          This block imports a sequence set mapped to {{ datasetBareChains }}. Its chains and
+          columns were set when the block was created.
+        </PlAlert>
+        <template v-else-if="!isPeptide">
+          <PlDropdownMulti
+            v-if="!isSingleCell"
+            v-model="app.model.data.chains"
+            :options="chainsOptions"
+            label="Chains to import"
+            required
+          />
+          <PlDropdownMulti
+            v-else
+            v-model="selectedReceptors"
+            :options="receptorOptions"
+            label="Immune receptors"
+            required
+          />
+        </template>
 
         <PlAlert v-if="datasetScanning" type="info" :style="{ width: '100%' }">
           Validating the selected columns. This can take a moment, please wait...
@@ -449,8 +542,19 @@ watch(
 
         <PeptideForm v-if="app.model.data.format === 'peptide-custom'" />
 
-        <template v-if="app.model.data.format === 'custom' && !datasetScanning">
+        <template
+          v-if="app.model.data.format === 'custom' && !datasetScanning && !datasetBareChains"
+        >
           <PlSectionSeparator>Required columns</PlSectionSeparator>
+          <PlTooltip v-if="headerOptions.length > 0" class="suggest-columns" position="top">
+            <PlBtnSecondary size="small" justify-center @click="suggestColumns"
+              >Suggest columns</PlBtnSecondary
+            >
+            <template #tooltip>
+              Fills the empty fields with columns whose names it recognises. Check the choices
+              before running.
+            </template>
+          </PlTooltip>
           <div class="field-col">
             <PlDropdown
               v-for="f in requiredCanonicalBase"
@@ -459,7 +563,7 @@ watch(
               :options="headerOptions"
               :label="f.label"
               clearable
-              required
+              :required="f.required"
               @update:model-value="
                 (v: string | undefined) => setMapping(f.key, v as string | undefined)
               "
@@ -595,9 +699,11 @@ watch(
 
     <PlAlert
       v-if="emptySamplesMessage"
+      v-model="emptySamplesOpen"
       type="warn"
       label="No clonotypes imported"
-      :style="{ width: '100%' }"
+      closeable
+      :style="{ width: '100%', whiteSpace: 'pre-line' }"
     >
       {{ emptySamplesMessage }}
     </PlAlert>
@@ -611,6 +717,10 @@ watch(
 </template>
 
 <style scoped>
+.suggest-columns {
+  align-self: flex-start;
+  width: fit-content;
+}
 .field-col {
   display: grid;
   grid-template-columns: 1fr;

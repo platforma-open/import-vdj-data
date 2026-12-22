@@ -34,19 +34,21 @@ self.body(func(inputs) {
         ll.panic("No inputs found in the dataset")
     }
 
+    // column-profile over the files, writing `out` as the flags ask
+    profileFile := func(files, flags, out) {
+        cmd := exec.builder().software(profileSw).cpu(1).mem("1GiB")
+        for i, file in files {
+            name := "input-" + string(i) + ".txt"
+            cmd = cmd.addFile(name, file).arg("--input").arg(name)
+        }
+        for f in flags + [out] { cmd = cmd.arg(f) }
+        return cmd.saveFileContent(out).run().getFileContent(out)
+    }
+
     // txt.head reads plain text only; column-profile decompresses a gzip file first.
     headerContent := undefined
     if text.has_suffix(fileExtension, ".gz") {
-        headerContent = exec.builder().
-            software(profileSw).
-            cpu(1).
-            mem("1GiB").
-            addFile("input.txt", inputFile).
-            arg("--input").arg("input.txt").
-            arg("--first-line").arg("first-line.txt").
-            saveFileContent("first-line.txt").
-            run().
-            getFileContent("first-line.txt")
+        headerContent = profileFile([inputFile], ["--first-line"], "first-line.txt")
     } else {
         headerContent = txt.head(inputFile, {lines: 1})
     }
@@ -88,9 +90,18 @@ self.body(func(inputs) {
         }
     }
     
+    // Every file: the default region must be one no sample's clones miss
+    coverage := undefined
+    if format == "mixcr" || format == "mixcr-sc" {
+        files := []
+        for _, v in dataset.data.inputs() { files = append(files, v) }
+        coverage = profileFile(files, ["--separator", separator == "," ? "comma" : "tab", "--coverage"], "coverage.json")
+    }
+
     columnsInfo := render.create(inferColumnsTpl, {
                         format: format,
                         header: header,
+                        coverage: coverage,
                         assemblingFeature: inputs.assemblingFeature,
                         customMapping: inputs.customMapping,
                         primaryCountType: inputs.primaryCountType

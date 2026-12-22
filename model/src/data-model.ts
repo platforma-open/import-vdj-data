@@ -1,6 +1,7 @@
 import { createPlDataTableStateV2, DataModelBuilder } from "@platforma-sdk/model";
 import { kind } from "@platforma-open/milaboratories.import-vdj.kind";
 import type { BlockData, BlockDataV2, LegacyBlockArgs, LegacyUiState } from "./types";
+import { declaredSlotsOnly } from "./types";
 
 /** The six chains a fresh block offers. Unchanged from V1's `withArgs` default. */
 const DEFAULT_CHAINS = ["IGHeavy", "IGLight", "TCRAlpha", "TCRBeta", "TCRDelta", "TCRGamma"];
@@ -62,6 +63,8 @@ export const blockDataModel = new DataModelBuilder({ kind })
     ...rest,
     subtitleLabel: "",
   }))
+  // A saved layout pins hidden columns, so reset it to show the new stats table defaults
+  .migrate<BlockData>("v4", (data) => ({ ...data, tableState: createPlDataTableStateV2() }))
   .init(({ params }) => ({
     ...viewStateDefaults(),
     customBlockLabel: params?.customBlockLabel ?? "",
@@ -73,6 +76,7 @@ export const blockDataModel = new DataModelBuilder({ kind })
     primaryCountType: params?.primaryCountType,
     secondaryCountType: params?.secondaryCountType,
     assemblingFeature: params?.assemblingFeature,
-    bareSet: params?.bareSet,
+    // Init params can map chains the selection does not declare; the panel could never show them.
+    bareSet: declaredSlotsOnly(params?.bareSet),
     peptide: params?.peptide,
   }));

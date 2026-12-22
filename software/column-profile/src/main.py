@@ -19,13 +19,14 @@ nothing but gaps has no type at all and is reported String.
 No polars: the whole point is to stream the file once, and the stdlib csv reader does that
 without pulling a dataframe engine into a step that only counts characters.
 
-Two lighter modes for a dataset's files: `--headers-manifest` adds the header row (first line
-only) of every file a JSON manifest lists, by sample, and `--first-line` writes the input's first
-line and profiles nothing. Every
-file is read through gzip when it starts with the gzip magic bytes, whatever its name.
+Three lighter modes: `--headers-manifest` adds the header row of every file a JSON manifest
+lists, by sample; `--first-line` writes the input's first line; `--coverage` counts the rows of
+every input by the columns where MiXCR wrote region_not_covered. Every file is read through gzip when it starts
+with the gzip magic bytes, whatever its name.
 """
 
 import argparse
+import collections
 import csv
 import gzip
 import io
@@ -118,6 +119,21 @@ def first_line(path: str) -> str:
         return f.readline().rstrip("\r\n")
 
 
+def coverage(paths: list[str], separator: str) -> dict:
+    rows, missing = 0, collections.Counter()
+    for path in paths:
+        # MiXCR never quotes, and writes quality 1 as a bare "
+        with open_text(path) as f:
+            reader = csv.reader(f, delimiter=separator, quoting=csv.QUOTE_NONE)
+            headers = next(reader, [])
+            for row in reader:
+                rows += 1
+                cols = tuple(h for h, v in zip(headers, row) if v == "region_not_covered")
+                if cols:
+                    missing[cols] += 1
+    return {"rows": rows, "missing": [[list(c), n] for c, n in sorted(missing.items())]}
+
+
 def profile(path: str, separator: str, min_length: int = MIN_DOMAIN_LENGTH) -> dict:
     with open_text(path) as f:
         reader = csv.reader(f, delimiter=separator)
@@ -181,7 +197,7 @@ def profile(path: str, separator: str, min_length: int = MIN_DOMAIN_LENGTH) -> d
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Profile a csv/tsv's columns")
-    p.add_argument("--input", required=True, help="Input csv or tsv")
+    p.add_argument("--input", required=True, action="append", help="Input csv or tsv; --coverage takes several")
     p.add_argument(
         "--separator",
         help='Field separator: a name ("tab", "comma", "semicolon") or the character itself; '
@@ -202,20 +218,27 @@ def main() -> None:
         "twice, the headers both files have",
     )
     p.add_argument("--first-line", metavar="OUT", help="Write the input's first line here and stop")
+    p.add_argument(
+        "--coverage", metavar="OUT", help="Write the row count by region_not_covered columns as JSON and stop"
+    )
     args = p.parse_args()
 
     if args.first_line:
         with open(args.first_line, "w") as f:
-            f.write(first_line(args.input) + "\n")
+            f.write(first_line(args.input[0]) + "\n")
         print("Wrote the first line")
         return
-    if not args.output:
-        raise SystemExit("--output is required unless --first-line is given")
     if not args.separator:
         raise SystemExit("--separator is required unless --first-line is given")
-
     separator = resolve_separator(args.separator)
-    result = profile(args.input, separator, args.min_sequence_length)
+    if args.coverage:
+        with open(args.coverage, "w") as f:
+            json.dump(coverage(args.input, separator), f)
+        return
+    if not args.output:
+        raise SystemExit("--output is required unless --first-line or --coverage is given")
+
+    result = profile(args.input[0], separator, args.min_sequence_length)
     if args.headers_manifest:
         with open(args.headers_manifest) as f:
             entries = json.load(f)["headers"]

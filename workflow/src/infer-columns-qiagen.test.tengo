@@ -1,0 +1,32 @@
+test := import("@platforma-sdk/workflow-tengo:test")
+qiagen := import(":infer-columns-qiagen")
+text := import("text")
+
+BASE := ["read set", "chain", "V-region", "J-region", "CDR3 nucleotide seq", "CDR3 amino acid seq"]
+
+Test_analyticalThreshold_isTheCount := func() {
+	info := qiagen.getColumns(BASE + ["UMIs with >= 3 reads", "UMIs with analytical threshold"])
+	test.isEqual("UMIs with analytical threshold", info.columnMapping["umi-count"], "count")
+}
+
+Test_withoutIt_theLeastStrictThresholdIs := func() {
+	info := qiagen.getColumns(BASE + ["UMIs with >= 5 reads", "UMIs with >= 3 reads", "UMIs with >= 10 reads"])
+	test.isEqual("UMIs with >= 3 reads", info.columnMapping["umi-count"], "count")
+}
+
+Test_clcClonotypes_areMapped := func() {
+	info := qiagen.getColumns(["Chain", "V", "D", "J", "C", "CDR3 nucleotide sequence", "CDR3 amino acid sequence", "Count"])
+	test.isEqual("Count", info.columnMapping["umi-count"], "count")
+	test.isEqual("V", info.columnMapping["v-allele"], "allele")
+	test.isEqual("C", info.columnMapping["c-gene"], "c gene")
+}
+
+Test_firstCall_splitsRunTogetherCalls := func() {
+	first := func(g, call) { return text.re_find(qiagen.firstCall(g), call)[0][0].text }
+	test.isEqual("V14-2", first("V", "V14-2V14N-2"), "joined")
+	test.isEqual("V10D", first("V", "V10DV10N"), "D then N")
+	test.isEqual("V14D-3/DV8", first("V", "V14D-3/DV8V14N-3"), "alpha/delta")
+	test.isEqual("V6D-7*04", first("V", "V6D-7*04"), "allele")
+	test.isEqual("J1", first("J", "J1J2"), "J")
+	test.isEqual("C*01", first("C", "C*01"), "C")
+}

@@ -1,5 +1,6 @@
 self := import("@platforma-sdk/workflow-tengo:tpl")
 ll := import("@platforma-sdk/workflow-tengo:ll")
+json := import("json")
 
 immunoSeqImport := import(":infer-columns-immunoSeq")
 qiagenImport := import(":infer-columns-qiagen")
@@ -26,7 +27,10 @@ self.body(func(inputs) {
         }
     } else if format == "mixcr" || format == "mixcr-sc" {
         return {
-            columnsInfo: mixcrImport.getColumns(header)
+            columnsInfo: mixcrImport.getColumns(header, {
+                assemblingFeature: inputs.assemblingFeature,
+                coverage: json.decode(inputs.coverage.getData())
+            })
         }
     } else if format == "cellranger" {
         return {

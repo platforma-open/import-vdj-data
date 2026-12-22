@@ -17,6 +17,7 @@ import {
 import { kind } from "@platforma-open/milaboratories.import-vdj.kind";
 import { blockDataModel } from "./data-model";
 import type {
+  AssemblingFeature,
   BareSetMapping,
   BlockArgs,
   RowReport,
@@ -33,6 +34,7 @@ import {
   bareSetValid,
   collisionCheckKey,
   datasetCheckKey,
+  importedChains,
   liveCheck,
   sampleColumnOf,
   modalityOf,
@@ -376,6 +378,26 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
     return headers.filter((h) => h.trim().length > 0);
   })
 
+  /** The features a MiXCR or AIRR file can be keyed on, and the one the run keys on. */
+  .retentiveOutput("assemblingFeatures", (ctx) => {
+    const info = ctx.prerun
+      ?.resolve({ field: "columnsInfo", allowPermanentAbsence: true })
+      ?.getDataAsJson<{
+        exportedFeatures?: AssemblingFeature[];
+        assemblingFeature?: AssemblingFeature;
+        requestedFeature?: AssemblingFeature | null;
+        featureCoverage?: { rows: number; dropped: number };
+      }>();
+    if (info?.exportedFeatures === undefined) return undefined;
+    return {
+      exported: info.exportedFeatures,
+      used: info.assemblingFeature,
+      // What prerun was given, to tell its result for the current choice from an earlier one
+      requested: info.requestedFeature ?? undefined,
+      coverage: info.featureCoverage,
+    };
+  })
+
   .retentiveOutput("validationResult", (ctx) => {
     const headerColumns = ctx.prerun
       ?.resolve({
@@ -400,44 +422,56 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
     // The verdict carries what it is about, so the UI mirrors it in without matching anything.
     const dataset = datasetCheckKey({ datasetRef: stamp.datasetRef, format });
 
+    const hasAny = (aliases: string[]) => aliases.some((alias) => headers.includes(alias));
     const verdict = ((): { isValid: boolean; missingColumns: string[]; format: string } => {
       if (format === "qiagen") {
-        const qiagenColumns = [
-          "read set",
-          "chain",
-          "V-region",
-          "J-region",
-          "CDR3 nucleotide seq",
-          "CDR3 amino acid seq",
-          "frequency",
-          "rank",
-          "UMIs with analytical threshold",
-          "nucleotide length",
-          "amino acid length",
+        // Aliases as in infer-columns-qiagen.lib.tengo: QIAseq's clonotypes table, then CLC's
+        const required: string[][] = [
+          ["chain", "Chain"],
+          ["V-region", "V"],
+          ["J-region", "J"],
+          ["CDR3 nucleotide seq", "CDR3 nucleotide sequence"],
+          ["CDR3 amino acid seq", "CDR3 amino acid sequence"],
         ];
-
-        const missingColumns = qiagenColumns.filter((col) => !headers.includes(col));
-
-        return {
-          isValid: missingColumns.length === 0,
-          missingColumns,
-          format: "qiagen",
-        };
+        const missingColumns = required.filter((a) => !hasAny(a)).map((a) => a[0]);
+        const hasCount = headers.some(
+          (h) =>
+            h === "UMIs with analytical threshold" ||
+            h === "Count" ||
+            /^UMIs with >= \d+ reads$/.test(h),
+        );
+        if (!hasCount) missingColumns.push("UMIs with analytical threshold");
+        return { isValid: missingColumns.length === 0, missingColumns, format };
       }
 
       if (format === "immunoSeq") {
-        const hasAny = (aliases: string[]) => aliases.some((alias) => headers.includes(alias));
         const missingColumns: string[] = [];
-        if (!hasAny(["rearrangement", "nucleotide"])) missingColumns.push("sequence");
+        if (!hasAny(["rearrangement", "nucleotide"])) missingColumns.push("rearrangement");
         if (!hasAny(["amino_acid_sequence", "amino_acid", "aminoAcid"]))
-          missingColumns.push("cdr3-aa");
-        if (!hasAny(["v_gene", "v-gene", "vGene", "vGeneName"])) missingColumns.push("v-gene");
-        if (!hasAny(["d_gene", "d-gene", "dGene", "dGeneName"])) missingColumns.push("d-gene");
-        if (!hasAny(["j_gene", "j-gene", "jGene", "jGeneName"])) missingColumns.push("j-gene");
-        if (!hasAny(["v-index", "v_index", "vIndex"])) missingColumns.push("v-begin");
-        if (!hasAny(["count (templates/reads)", "count (reads)", "seq_reads", "reads", "count"])) {
-          missingColumns.push("read-count");
-        }
+          missingColumns.push("amino_acid");
+        // Aliases as in infer-columns-immunoSeq.lib.tengo; a D gene is optional, as light chains have none
+        const gene = (g: string) => [
+          `${g}_gene`,
+          `${g}-gene`,
+          `${g}Gene`,
+          `${g}GeneName`,
+          `${g}_resolved`,
+          `${g}Resolved`,
+          `${g}MaxResolved`,
+        ];
+        if (!hasAny(gene("v"))) missingColumns.push("v_gene");
+        if (!hasAny(gene("j"))) missingColumns.push("j_gene");
+        if (!hasAny(["v-index", "v_index", "vIndex"])) missingColumns.push("v_index");
+        const counts = [
+          "count (templates/reads)",
+          "count (templates)",
+          "count (reads)",
+          "seq_reads",
+          "count",
+          "templates",
+          "reads",
+        ];
+        if (!hasAny(counts)) missingColumns.push("templates");
 
         return {
           isValid: missingColumns.length === 0,
@@ -446,38 +480,31 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
         };
       }
 
-      if (format === "mixcr") {
-        // MiXCR minimal requirements aligned with infer-columns-mixcr.lib.tengo
-        const mixcrRequiredHeaders = ["readCount", "nSeqCDR3", "aaSeqCDR3"];
-
-        const missingColumns = mixcrRequiredHeaders.filter((col) => !headers.includes(col));
-
-        return {
-          isValid: missingColumns.length === 0,
-          missingColumns,
-          format: "mixcr",
-        };
-      }
-
-      if (format === "mixcr-sc") {
-        // Same as MiXCR plus at least one tagValueCELL* column
-        const mixcrRequiredHeaders = ["readCount", "nSeqCDR3", "aaSeqCDR3"];
-        const missingBase = mixcrRequiredHeaders.filter((col) => !headers.includes(col));
-        const hasTagValueCell = headers.some((h) => h.startsWith("tagValueCELL"));
-        const missingColumns = [
-          ...missingBase,
-          ...(hasTagValueCell ? ([] as string[]) : ["tagValueCELL*"]),
+      if (format === "mixcr" || format === "mixcr-sc") {
+        // Aliases as in infer-columns-mixcr.lib.tengo, MiXCR 4 name first
+        const required: string[][] = [
+          ["readCount", "uniqueMoleculeCount", "umiCount", "cloneCount", "Clone count"],
+          ["nSeqCDR3", "nSeqImputedCDR3", "N. Seq. CDR3"],
+          ["aaSeqCDR3", "aaSeqImputedCDR3", "AA. Seq. CDR3", "AA. seq. CDR3"],
         ];
-        return {
-          isValid: missingColumns.length === 0,
-          missingColumns,
-          format: "mixcr-sc",
-        };
+        const missingColumns = required.filter((a) => !hasAny(a)).map((a) => a[0]);
+        if (format === "mixcr-sc" && !headers.some((h) => /^tagValueCell/i.test(h))) {
+          missingColumns.push("tagValueCELL");
+        }
+        return { isValid: missingColumns.length === 0, missingColumns, format };
       }
 
       if (format === "cellranger") {
         // Cell Ranger VDJ clones per-chain table minimal required headers
-        const cellrangerRequired = ["cdr3_nt", "cdr3", "v_gene", "j_gene", "barcode"];
+        const cellrangerRequired = [
+          "cdr3_nt",
+          "cdr3",
+          "v_gene",
+          "j_gene",
+          "barcode",
+          "productive",
+          "umis",
+        ];
         const missingColumns = cellrangerRequired.filter((col) => !headers.includes(col));
         return {
           isValid: missingColumns.length === 0,
@@ -592,39 +619,70 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
       return undefined;
     }
 
-    const countCols = pCols.filter((c) => c.spec.name === "pl7.app/vdj/stat/clonotypeCount");
-    const [firstCol] = countCols;
-    if (firstCol === undefined) {
+    const sumBySample = (name: string) => {
+      const totals = new Map<string | number, number>();
+      for (const col of pCols.filter((c) => c.spec.name === `pl7.app/vdj/stat/${name}`)) {
+        const data = col.data;
+        if (!(data instanceof TreeNodeAccessor) || data.resourceType.name !== RT_JSON) {
+          return undefined;
+        }
+        const json = data.getDataAsJsonOrUndefined<JsonColumnData>();
+        if (json === undefined) {
+          return undefined;
+        }
+        for (const [keyStr, value] of Object.entries(json.data)) {
+          const [sampleId] = JSON.parse(keyStr) as PColumnKey;
+          if (sampleId === undefined) {
+            continue;
+          }
+          const count = typeof value === "number" ? value : 0;
+          totals.set(sampleId, (totals.get(sampleId) ?? 0) + count);
+        }
+      }
+      return totals;
+    };
+
+    const firstCol = pCols.find((c) => c.spec.name === "pl7.app/vdj/stat/clonotypeCount");
+    const totals = sumBySample("clonotypeCount");
+    const notCovering = sumBySample("recordsNotCoveringAssemblingFeature");
+    // The filters before the region filter, which leave it the rest of Rows Read
+    const before = [
+      "recordCount",
+      "recordsNotCell",
+      "recordsWithoutVGene",
+      "recordsWithoutJGene",
+      "recordsWithoutCdr3",
+    ].map(sumBySample);
+    if (
+      firstCol === undefined ||
+      totals === undefined ||
+      notCovering === undefined ||
+      before.includes(undefined)
+    ) {
       return undefined;
     }
-
-    const totals = new Map<string | number, number>();
-    for (const col of countCols) {
-      const data = col.data;
-      if (!(data instanceof TreeNodeAccessor) || data.resourceType.name !== RT_JSON) {
-        return undefined;
-      }
-      const json = data.getDataAsJsonOrUndefined<JsonColumnData>();
-      if (json === undefined) {
-        return undefined;
-      }
-      for (const [keyStr, value] of Object.entries(json.data)) {
-        const [sampleId] = JSON.parse(keyStr) as PColumnKey;
-        if (sampleId === undefined) {
-          continue;
-        }
-        const count = typeof value === "number" ? value : 0;
-        totals.set(sampleId, (totals.get(sampleId) ?? 0) + count);
-      }
-    }
+    const [read, ...discarded] = before as Map<string | number, number>[];
+    const reached = (id: string | number) =>
+      discarded.reduce((n, d) => n - (d.get(id) ?? 0), read.get(id) ?? 0);
 
     const labels = ctx.resultPool.findLabelsForColumnAxis(firstCol.spec, 0);
-    const emptySamples = [...totals.entries()]
-      .filter(([, total]) => total === 0)
-      .map(([sampleId]) => labels?.[sampleId] ?? String(sampleId))
-      .sort((a, b) => a.localeCompare(b));
+    const empty = [...totals.entries()].filter(([, total]) => total === 0);
+    const named = (ids: (string | number)[]) =>
+      ids.map((id) => labels?.[id] ?? String(id)).sort((a, b) => a.localeCompare(b));
+    // Emptied by the region filter: it discarded every row that reached it
+    const uncovered = empty
+      .filter(([id]) => (notCovering.get(id) ?? 0) > 0 && notCovering.get(id) === reached(id))
+      .map(([id]) => id);
 
-    return { emptySamples, sampleCount: totals.size };
+    return {
+      emptySamples: named(empty.filter(([id]) => !uncovered.includes(id)).map(([id]) => id)),
+      uncoveredSamples: named(uncovered),
+      // The region the run keyed on, which the settings may have changed since
+      uncoveredFeature: pCols.find(
+        (c) => c.spec.name === "pl7.app/vdj/stat/recordsNotCoveringAssemblingFeature",
+      )?.spec.annotations?.["pl7.app/vdj/assemblingFeature"],
+      sampleCount: totals.size,
+    };
   })
 
   .sections((_ctx) => [{ type: "link", href: "/", label: "Main" }])
@@ -656,7 +714,7 @@ function labelFromParams(data: BlockData): string {
     return [data.fileSource.label, schemeLabel].filter(Boolean).join(" - ");
   }
   if (modalityOf(data) === "peptide") return "Peptides";
-  return data.chains.join(", ");
+  return importedChains(data.format, data.chains).join(", ");
 }
 
 /**
@@ -687,16 +745,17 @@ function blockArgsIssues(data: BlockData): ArgsIssue[] {
   return refusal === undefined ? [] : [{ severity: "error", message: refusal }];
 }
 
-function projectArgs(data: BlockData): BlockArgs {
+export function projectArgs(data: BlockData): BlockArgs {
   const args: BlockArgs = {
     datasetRef: data.datasetRef,
     fileSource: data.fileSource,
     format: data.format,
     // Not sorted: canonicalising an order the user chose would change the args of every project
     // already on disk, to buy the rare re-pick of the same chains in a different order.
-    chains: data.chains,
+    chains: importedChains(data.format, data.chains),
     customMapping: data.customMapping,
-    primaryCountType: data.primaryCountType,
+    // Only Custom asks for it; a value left from Custom would pick another format's count
+    primaryCountType: data.format === "custom" ? data.primaryCountType : undefined,
     assemblingFeature: data.assemblingFeature,
     bareSet: data.bareSet,
   };
@@ -727,7 +786,7 @@ function projectArgs(data: BlockData): BlockArgs {
  * Why the import cannot run yet, or `undefined` when it can. The message is what the scientist
  * reads, so each names the step left to do.
  */
-function runRefusal(data: BlockData): string | undefined {
+export function runRefusal(data: BlockData): string | undefined {
   const { datasetRef, format, chains, customMapping, primaryCountType, fileSource } = data;
 
   // Exactly one door. Both set is a UI bug rather than a choice, and neither means nothing
@@ -755,18 +814,19 @@ function runRefusal(data: BlockData): string | undefined {
     return checkedRefusal(data);
   }
 
-  if (!Array.isArray(chains) || chains.length === 0) return "Choose at least one chain";
-
-  if (format === "custom") {
+  if (format === "custom" && data.bareSet !== undefined) {
     // A bare set drops the V gene, the J gene and the abundance — it supplies none of them,
     // and the rule that demanded all three could not tell a bare set from a malformed
     // repertoire export. What it requires instead is a sequence mapped to a chain and an
     // identity column, because the key is the identity's hash and the label is its value.
-    if (data.bareSet !== undefined) {
-      if (!bareSetValid(data.bareSet)) return "Finish mapping the record's columns";
-      return checkedRefusal(data);
-    }
+    if (!bareSetValid(data.bareSet)) return "Finish mapping the record's columns";
+    return checkedRefusal(data);
+  }
 
+  // Not asked of a bare set: it imports the chains its columns are mapped to
+  if (!Array.isArray(chains) || chains.length === 0) return "Choose at least one chain";
+
+  if (format === "custom") {
     const m = customMapping ?? {};
     const hasSeq = !!m["cdr3-nt"] || !!m["cdr3-aa"];
     const hasV = !!m["v-gene"];
