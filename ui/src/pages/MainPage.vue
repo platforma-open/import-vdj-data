@@ -481,7 +481,8 @@ watch(
           :options="featureOptions"
           label="Assemble clonotypes by"
           :placeholder="
-            featureLabel(features?.used) ?? (isMixcr ? 'Widest region every clone covers' : 'CDR3')
+            featureLabel(features?.used) ??
+            (isMixcr ? 'Widest region, if under 1% of clones miss it' : 'CDR3')
           "
           clearable
         >
@@ -489,8 +490,9 @@ watch(
             Which regions of the receptor the sequencing covers. Rearrangements not covering it are
             discarded and counted.
             <template v-if="isMixcr">
-              Left empty, MiXCR clones are keyed on the widest of VDJRegion and FR1 - CDR3 that
-              every clone covers, or CDR3.
+              Left empty, MiXCR clones are keyed on the widest of VDJRegion and FR1 - CDR3, and the
+              clones that miss it are discarded. If those are over 1% of the clones with a CDR3, a
+              narrower region is used, down to CDR3.
             </template>
           </template>
         </PlDropdown>
