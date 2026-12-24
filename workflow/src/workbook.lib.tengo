@@ -14,7 +14,8 @@
 // Called at the point the file enters, so everything downstream — the dataset's
 // `pl7.app/fileExtension` domain included — only ever sees csv or tsv.
 
-exec := import("@platforma-sdk/workflow-tengo:exec")
+memory := import(":resources")
+execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 
 xlsxSw := assets.importSoftware("@platforma-open/milaboratories.import-vdj.xlsx-to-csv:main")
@@ -34,7 +35,7 @@ toXsv := func(fileResource, extension) {
 		}
 	}
 
-	cmd := exec.builder().
+	cmd := memory.command(execLimits.oomFallbacksSupported).
 		software(xlsxSw).
 		cpu(1).
 		mem("16GiB").

@@ -3,7 +3,6 @@ wf := import("@platforma-sdk/workflow-tengo:workflow")
 assets:= import("@platforma-sdk/workflow-tengo:assets")
 render := import("@platforma-sdk/workflow-tengo:render")
 ll := import("@platforma-sdk/workflow-tengo:ll")
-formats := import(":formats")
 specs := import(":bare-set-specs")
 file := import("@platforma-sdk/workflow-tengo:file")
 pColumn := import("@platforma-sdk/workflow-tengo:pframes.pcolumn")
@@ -13,8 +12,7 @@ json := import("json")
 workbook := import(":workbook")
 
 inferColumnsTpl := assets.importTemplate(":infer-columns")
-processBulkTpl := assets.importTemplate(":process-bulk")
-processSingleCellTpl := assets.importTemplate(":process-single-cell")
+processVdjTpl := assets.importTemplate(":process-vdj")
 processBareSetTpl := assets.importTemplate(":process-bare-set")
 processPeptideTpl := assets.importTemplate(":process-peptide")
 datasetDoorTpl := assets.importTemplate(":dataset-door")
@@ -216,12 +214,7 @@ wf.body(func(args) {
 		primaryCountType: args.primaryCountType
 	}).output("columnsInfo")
 
-	formatSpec := formats.mustGet(format)
-	isSingleCell := formatSpec.isSingleCell
-	
-	tpl := isSingleCell ? processSingleCellTpl : processBulkTpl
-
-	result := render.createEphemeral(tpl, {
+	result := render.createEphemeral(processVdjTpl, {
 		blockId: blockId,
 		format: format,
 		dataset: perSampleDataset(),

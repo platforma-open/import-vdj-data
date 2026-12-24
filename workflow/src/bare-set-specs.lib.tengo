@@ -194,7 +194,7 @@ keyAxis := func(blockId, chains) {
 
 	// With one mapped chain the record IS that chain, so the axis says which — the same key,
 	// with the same vocabulary, that the block's bulk path puts on its clonotypeKey axis
-	// (process-bulk.tpl.tengo:128). It is the only machine-readable statement of the chain on a
+	// (process-bulk.lib.tengo). It is the only machine-readable statement of the chain on a
 	// single-chain set, now that the columns carry none.
 	//
 	// A paired record holds both chains, so there is no single value and the key is absent.

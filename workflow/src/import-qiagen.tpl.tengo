@@ -3,6 +3,7 @@ self := import("@platforma-sdk/workflow-tengo:tpl.light")
 pConstants := import("@platforma-sdk/workflow-tengo:pframes.constants")
 slices := import("@platforma-sdk/workflow-tengo:slices")
 maps := import("@platforma-sdk/workflow-tengo:maps")
+tables := import(":tables")
 pt := import("@platforma-sdk/workflow-tengo:pt")
 
 self.defineOutputs("tsv", "stats")
@@ -15,7 +16,7 @@ self.body(func(inputs) {
 	xsvType := "tsv"
 	if !is_undefined(config) && !is_undefined(config.xsvType) { xsvType = config.xsvType }
 
-	wf := pt.workflow().mem("8GiB").cpu(4)
+	wf := tables.table(8, 0).cpu(4)
 
 	dataFrames := []
 	inputMap := inputFiles.inputs()
