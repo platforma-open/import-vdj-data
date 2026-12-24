@@ -28,7 +28,7 @@ TestAnnotationMemory := func() {
 
 TestRetryRequests := func() {
 	for enabled in [false, true] {
-		cmd := resources.command(func(queue) {
+		cmd := resources.commandForQueue(func(queue) {
 			test.isEqual("heavy", queue)
 			return enabled
 		}).resources(resources.fasta)
@@ -41,7 +41,7 @@ TestRetryRequests := func() {
 }
 
 TestHeaderRetries := func() {
-	cmd := resources.command(func(queue) { return true }).cpu(1).mem("1GiB")
+	cmd := resources.commandForQueue(func(queue) { return true }).cpu(1).mem("1GiB")
 	for gib in [1, 2, 4] {
 		test.isEqual(gib * units.GiB, fallback.ramBytes(cmd._ramRequest()))
 		if gib < 4 { cmd = cmd._fallbackEntries().OOM[0].builder }

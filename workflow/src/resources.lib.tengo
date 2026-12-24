@@ -1,10 +1,11 @@
 exec := import("@platforma-sdk/workflow-tengo:exec")
+execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
 execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
 f := import("@platforma-sdk/workflow-tengo:exec.formula")
 
 // On a queue without OOM reporting, keep the first request instead of
 // letting the SDK select the largest retry as the initial allocation.
-command := func(canRetry) {
+commandForQueue := func(canRetry) {
 	cmd := exec.builder()
 	if canRetry(execConstants.HEAVY_QUEUE) {
 		cmd.oomRetry()
@@ -20,7 +21,8 @@ request := func(slope) {
 }
 
 export {
-	command: command,
+	command: func() { return commandForQueue(execLimits.oomFallbacksSupported) },
+	commandForQueue: commandForQueue,
 	fasta: request(7),
 	regions: request(25)
 }

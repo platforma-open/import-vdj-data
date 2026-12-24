@@ -12,7 +12,6 @@
 
 self := import("@platforma-sdk/workflow-tengo:tpl.light")
 memory := import(":resources")
-execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 ll := import("@platforma-sdk/workflow-tengo:ll")
 json := import("json")
@@ -27,7 +26,7 @@ self.body(func(inputs) {
 	// the `sh -c` round-trip the k8s runner puts argv through. main.py maps the name back.
 	ll.assert(inputs.separator != undefined, "profile-columns: separator is required")
 
-	cmd := memory.command(execLimits.oomFallbacksSupported).
+	cmd := memory.command().
 		software(profileSw).
 		cpu(1).
 		mem("2GiB").

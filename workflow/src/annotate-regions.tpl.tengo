@@ -30,7 +30,6 @@
 // defines, with nothing to ask for.
 
 self := import("@platforma-sdk/workflow-tengo:tpl.light")
-execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
 memory := import(":resources")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 maps := import("@platforma-sdk/workflow-tengo:maps")
@@ -78,7 +77,7 @@ self.body(func(inputs) {
 		scheme
 	)
 
-	fastaCmd := memory.command(execLimits.oomFallbacksSupported).
+	fastaCmd := memory.command().
 		software(fastaSw).
 		resources(memory.fasta).
 		addFile("input.tsv", inputTsv).
@@ -105,7 +104,7 @@ self.body(func(inputs) {
 	// Reconciling them is out of scope, so the numbering step resolves each record by its
 	// full `key|chain` id across both buckets rather than assuming they agree.
 	// Preserve the heavy queue defaults, including the CPU count used by --ncpu.
-	anarciBuilder := memory.command(execLimits.oomFallbacksSupported).
+	anarciBuilder := memory.command().
 		cpu(16).mem("32GiB").
 		software(anarciSw).
 		addFile("input.fasta", fastaCmd.getFile("input.fasta")).
@@ -127,7 +126,7 @@ self.body(func(inputs) {
 		cache(CACHE_MILLIS).
 		run()
 
-	regionsBuilder := memory.command(execLimits.oomFallbacksSupported).
+	regionsBuilder := memory.command().
 		software(regionsSw).
 		resources(memory.regions).
 		addFile("input.tsv", inputTsv).
