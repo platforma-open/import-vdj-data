@@ -5,7 +5,7 @@ ll := import("@platforma-sdk/workflow-tengo:ll")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 render := import("@platforma-sdk/workflow-tengo:render")
 txt := import("@platforma-sdk/workflow-tengo:txt")
-exec := import("@platforma-sdk/workflow-tengo:exec")
+memory := import(":resources")
 text := import("text")
 
 profileSw := assets.importSoftware("@platforma-open/milaboratories.import-vdj.column-profile:main")
@@ -37,7 +37,7 @@ self.body(func(inputs) {
     // txt.head reads plain text only; column-profile decompresses a gzip file first.
     headerContent := undefined
     if text.has_suffix(fileExtension, ".gz") {
-        headerContent = exec.builder().
+        headerContent = memory.command().
             software(profileSw).
             cpu(1).
             mem("1GiB").

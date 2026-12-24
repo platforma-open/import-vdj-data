@@ -12,6 +12,7 @@
 self := import("@platforma-sdk/workflow-tengo:tpl")
 ll := import("@platforma-sdk/workflow-tengo:ll")
 maps := import("@platforma-sdk/workflow-tengo:maps")
+tables := import(":tables")
 pt := import("@platforma-sdk/workflow-tengo:pt")
 pColumn := import("@platforma-sdk/workflow-tengo:pframes.pcolumn")
 json := import("json")
@@ -60,7 +61,7 @@ self.body(func(inputs) {
 			continue
 		}
 
-		wf := pt.workflow()
+		wf := tables.table(4, 10)
 		table := wf.frame(groupFiles[groupKey], { xsvType: xsvType, inferSchema: false })
 		files := {}
 		for i, sampleId in maps.getKeys(samples) {

@@ -1,0 +1,50 @@
+fallback := import("@platforma-sdk/workflow-tengo:exec.fallback")
+test := import("@platforma-sdk/workflow-tengo:test")
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+units := import("@platforma-sdk/workflow-tengo:units")
+resources := import(":resources")
+
+TestAnnotationMemory := func() {
+	for spec in [resources.fasta, resources.regions] {
+		test.isEqual(1, spec.onCPU.cpu)
+		ram := spec.onCPU.ram
+		test.isEqual(4 * units.GiB, f.fallbackOf(ram))
+		ast := f.resolveAst(ram, {}, ["input.tsv"])
+		test.isEqual(4 * units.GiB, f.evaluateResource(ast, { size: func(files) { return 1 } }, "ram"))
+	}
+
+	// Each file contributes 1 GiB. The second pass must include all three.
+	resolver := { size: func(files) { return len(files) * units.GiB } }
+	fasta := f.resolveAst(resources.fasta.onCPU.ram, {}, ["input.tsv"])
+	regions := f.resolveAst(resources.regions.onCPU.ram, {}, ["input.tsv", "a.csv", "b.csv"])
+	test.isEqual(8 * units.GiB, f.evaluateResource(fasta, resolver, "ram"))
+	test.isEqual(76 * units.GiB, f.evaluateResource(regions, resolver, "ram"))
+	// Tightest synthetic cases. Use total input bytes and round peak GiB up.
+	for point in [[fasta, 2596909267, 8.11], [regions, 489234417, 5.64]] {
+		request := f.evaluateResource(point[0], { size: func(files) { return point[1] } }, "ram")
+		test.isTrue(request >= int(2 * point[2] * units.GiB))
+	}
+}
+
+TestRetryRequests := func() {
+	for enabled in [false, true] {
+		cmd := resources.commandForQueue(func(queue) {
+			test.isEqual("heavy", queue)
+			return enabled
+		}).resources(resources.fasta)
+		for i, factor in (enabled ? [1, 2, 4] : [1]) {
+			if i > 0 { cmd = cmd._fallbackEntries().OOM[0].builder }
+			test.isEqual(factor * 4 * units.GiB, fallback.ramBytes(cmd._ramRequest()))
+		}
+		test.isTrue(is_undefined(cmd._fallbackEntries()))
+	}
+}
+
+TestHeaderRetries := func() {
+	cmd := resources.commandForQueue(func(queue) { return true }).cpu(1).mem("1GiB")
+	for gib in [1, 2, 4] {
+		test.isEqual(gib * units.GiB, fallback.ramBytes(cmd._ramRequest()))
+		if gib < 4 { cmd = cmd._fallbackEntries().OOM[0].builder }
+	}
+	test.isTrue(is_undefined(cmd._fallbackEntries()))
+}

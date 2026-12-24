@@ -11,7 +11,7 @@
 // building the plan.
 
 self := import("@platforma-sdk/workflow-tengo:tpl.light")
-exec := import("@platforma-sdk/workflow-tengo:exec")
+memory := import(":resources")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 ll := import("@platforma-sdk/workflow-tengo:ll")
 json := import("json")
@@ -26,7 +26,7 @@ self.body(func(inputs) {
 	// the `sh -c` round-trip the k8s runner puts argv through. main.py maps the name back.
 	ll.assert(inputs.separator != undefined, "profile-columns: separator is required")
 
-	cmd := exec.builder().
+	cmd := memory.command().
 		software(profileSw).
 		cpu(1).
 		mem("2GiB").

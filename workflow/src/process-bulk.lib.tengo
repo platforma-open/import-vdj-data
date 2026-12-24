@@ -1,13 +1,8 @@
-// process
-
-self := import("@platforma-sdk/workflow-tengo:tpl")
-
 ll := import("@platforma-sdk/workflow-tengo:ll")
 pframes := import("@platforma-sdk/workflow-tengo:pframes")
 slices := import("@platforma-sdk/workflow-tengo:slices")
 maps := import("@platforma-sdk/workflow-tengo:maps")
 assets := import("@platforma-sdk/workflow-tengo:assets")
-formats := import(":formats")
 processUtils := import(":process-utils")
 
 text := import("text")
@@ -78,23 +73,15 @@ abundanceAggColumns := func(columnsInfo) {
     return aggColumns
 }
 
-self.awaitState("InputsLocked")
-self.awaitState("columnsInfo", "ResourceReady")
-self.awaitState("dataset", "ResourceReady")
-
-// self.defineOutputs("result", "stats")
-
-self.body(func(inputs) {
+export func(inputs, formatSpec) {
 
     // chains to import
 	chains := inputs.chains
     columnsInfo := inputs.columnsInfo
     datasetSpec := inputs.dataset.spec
     dataset := inputs.dataset.data
-	format := inputs.format
     blockId := inputs.blockId
 
-	formatSpec := formats.mustGet(format)
 	importTemplates := {
 		":import-common": assets.importTemplate(":import-common"),
 		":import-immunoSeq": assets.importTemplate(":import-immunoSeq"),
@@ -485,4 +472,4 @@ self.body(func(inputs) {
         result: result.build(),
         stats: stats.build()
     }
-})
+}

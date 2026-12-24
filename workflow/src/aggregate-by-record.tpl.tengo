@@ -30,6 +30,7 @@ self := import("@platforma-sdk/workflow-tengo:tpl")
 ll := import("@platforma-sdk/workflow-tengo:ll")
 pConstants := import("@platforma-sdk/workflow-tengo:pframes.constants")
 maps := import("@platforma-sdk/workflow-tengo:maps")
+tables := import(":tables")
 pt := import("@platforma-sdk/workflow-tengo:pt")
 specs := import(":bare-set-specs")
 
@@ -40,7 +41,7 @@ self.body(func(inputs) {
 	inputMap := inputData.inputs()
 	ll.assert(len(inputMap) > 0, "aggregate-by-record: no per-sample TSVs")
 
-	wf := pt.workflow().mem("8GiB").cpu(2)
+	wf := tables.table(8, 0).cpu(2)
 
 	frames := []
 	// Sorted iteration: frame order reaches the polars schema and therefore the output bytes.

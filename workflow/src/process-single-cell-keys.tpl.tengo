@@ -2,7 +2,7 @@ ll := import("@platforma-sdk/workflow-tengo:ll")
 self := import("@platforma-sdk/workflow-tengo:tpl.light")
 pConstants := import("@platforma-sdk/workflow-tengo:pframes.constants")
 maps := import("@platforma-sdk/workflow-tengo:maps")
-units := import("@platforma-sdk/workflow-tengo:units")
+tables := import(":tables")
 pt := import("@platforma-sdk/workflow-tengo:pt")
 
 keyLabel := import(":key-label")
@@ -39,9 +39,7 @@ self.body(func(inputs) {
 		inputMap := byCellTag.inputs()
 		numberOfSamples := len(inputMap)
 
-		wf := pt.workflow().
-			inMediumQueue().
-			mem(int(math.max(numberOfSamples, 32)) * units.GiB).
+		wf := tables.table(int(math.max(numberOfSamples, 32)), 0).inMediumQueue().
 			cpu(int(math.max(numberOfSamples, 16)))
 
 		sampleDataFrames := []
@@ -103,7 +101,7 @@ self.body(func(inputs) {
 	chainAOutput := preprocessByCell(byCellTagA)
 	chainBOutput := preprocessByCell(byCellTagB)
 
-	cellGroupingWf := pt.workflow()
+	cellGroupingWf := tables.table(4, 10)
 	chainATableDf := cellGroupingWf.frame(chainAOutput, {xsvType: "tsv"})
 	chainBTableDf := cellGroupingWf.frame(chainBOutput, {xsvType: "tsv"})
 
@@ -189,7 +187,7 @@ self.body(func(inputs) {
 	propertiesAFile := propertiesA.inputs()["[]"]
 	propertiesBFile := propertiesB.inputs()["[]"]
 
-	outputProcessingWf := pt.workflow()
+	outputProcessingWf := tables.table(4, 10)
 
 	mainClonotypesDf := outputProcessingWf.frame(clonotypeTsv, {xsvType: "tsv", schema: [
 		{ column: "scClonotypeKey", type: "String" },

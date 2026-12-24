@@ -1,0 +1,11 @@
+pt := import("@platforma-sdk/workflow-tengo:pt")
+units := import("@platforma-sdk/workflow-tengo:units")
+
+// A zero slope preserves a fixed grant while keeping PTabler retries enabled.
+// For sized tables, keep the original base and slope on every queue.
+table := func(baseGiB, slope) {
+	base := baseGiB * units.GiB
+	return pt.workflow().memFloor(base).memIntercept(base).memSlope(slope)
+}
+
+export { table: table }

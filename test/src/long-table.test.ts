@@ -21,7 +21,7 @@ type Emitted = { name: string; axes: { name: string }[] };
 type Project = {
   addBlock(label: string, pointer: unknown): Promise<string>;
   mutateBlockStorage(blockId: string, op: unknown): Promise<unknown>;
-  runBlock(blockId: string): Promise<void>;
+  runBlock(blockId: string): Promise<unknown>;
   getBlockState(blockId: string): Parameters<typeof awaitStableState>[0];
 };
 type Helpers = {

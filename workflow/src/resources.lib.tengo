@@ -1,0 +1,28 @@
+exec := import("@platforma-sdk/workflow-tengo:exec")
+execLimits := import("@platforma-sdk/workflow-tengo:exec.limits")
+execConstants := import("@platforma-sdk/workflow-tengo:exec.constants")
+f := import("@platforma-sdk/workflow-tengo:exec.formula")
+
+// On a queue without OOM reporting, keep the first request instead of
+// letting the SDK select the largest retry as the initial allocation.
+commandForQueue := func(canRetry) {
+	cmd := exec.builder()
+	if canRetry(execConstants.HEAVY_QUEUE) {
+		cmd.oomRetry()
+	}
+	return cmd
+}
+
+// Count all attached input files, including both CSVs on the second pass.
+// Keep the previous 4 GiB request on backends without resource formulas.
+request := func(slope) {
+	ram := f.size().times(slope).plus(f.gib(1)).atLeast(f.gib(4)).staticFallback(f.gib(4))
+	return { onCPU: { cpu: 1, ram: ram } }
+}
+
+export {
+	command: func() { return commandForQueue(execLimits.oomFallbacksSupported) },
+	commandForQueue: commandForQueue,
+	fasta: request(7),
+	regions: request(25)
+}

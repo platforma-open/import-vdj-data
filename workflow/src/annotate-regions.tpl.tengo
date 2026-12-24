@@ -30,7 +30,7 @@
 // defines, with nothing to ask for.
 
 self := import("@platforma-sdk/workflow-tengo:tpl.light")
-exec := import("@platforma-sdk/workflow-tengo:exec")
+memory := import(":resources")
 assets := import("@platforma-sdk/workflow-tengo:assets")
 maps := import("@platforma-sdk/workflow-tengo:maps")
 text := import("text")
@@ -77,10 +77,9 @@ self.body(func(inputs) {
 		scheme
 	)
 
-	fastaCmd := exec.builder().
+	fastaCmd := memory.command().
 		software(fastaSw).
-		cpu(1).
-		mem("4GiB").
+		resources(memory.fasta).
 		addFile("input.tsv", inputTsv).
 		arg("--input_tsv").arg("input.tsv").
 		arg("--key_column").arg(keyColumn).
@@ -104,7 +103,9 @@ self.body(func(inputs) {
 	// assigned to is *declared*, ANARCI's bucket is *inferred*, and the two can disagree.
 	// Reconciling them is out of scope, so the numbering step resolves each record by its
 	// full `key|chain` id across both buckets rather than assuming they agree.
-	anarciBuilder := exec.builder().
+	// Preserve the heavy queue defaults, including the CPU count used by --ncpu.
+	anarciBuilder := memory.command().
+		cpu(16).mem("32GiB").
 		software(anarciSw).
 		addFile("input.fasta", fastaCmd.getFile("input.fasta")).
 		arg("-i").arg("input.fasta").
@@ -125,10 +126,9 @@ self.body(func(inputs) {
 		cache(CACHE_MILLIS).
 		run()
 
-	regionsBuilder := exec.builder().
+	regionsBuilder := memory.command().
 		software(regionsSw).
-		cpu(1).
-		mem("4GiB").
+		resources(memory.regions).
 		addFile("input.tsv", inputTsv).
 		arg("--input_tsv").arg("input.tsv").
 		arg("--key_column").arg(keyColumn).

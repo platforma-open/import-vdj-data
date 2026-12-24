@@ -2,8 +2,8 @@ ll := import("@platforma-sdk/workflow-tengo:ll")
 self := import("@platforma-sdk/workflow-tengo:tpl")
 pConstants := import("@platforma-sdk/workflow-tengo:pframes.constants")
 maps := import("@platforma-sdk/workflow-tengo:maps")
-units := import("@platforma-sdk/workflow-tengo:units")
 keyLabel := import(":key-label")
+tables := import(":tables")
 pt := import("@platforma-sdk/workflow-tengo:pt")
 math := import("math")
 
@@ -26,9 +26,7 @@ self.body(func(inputs) {
 	inputMap := inputData.inputs()
 	numberOfSamples := len(inputMap)
 
-	wf := pt.workflow().
-		inMediumQueue().
-		mem(int(math.max(numberOfSamples, 64)) * units.GiB).
+	wf := tables.table(int(math.max(numberOfSamples, 64)), 0).inMediumQueue().
 		cpu(int(math.max(numberOfSamples, 32)))
 
 	dataFrames := []

@@ -1,0 +1,18 @@
+// Keep the shared PFrames processing templates in the pack only once.
+// Separate bulk and single-cell templates exceed the backend pack limit.
+self := import("@platforma-sdk/workflow-tengo:tpl")
+formats := import(":formats")
+bulk := import(":process-bulk")
+singleCell := import(":process-single-cell")
+
+self.awaitState("InputsLocked")
+self.awaitState("columnsInfo", "ResourceReady")
+self.awaitState("dataset", "ResourceReady")
+
+self.body(func(inputs) {
+	formatSpec := formats.mustGet(inputs.format)
+	if formatSpec.isSingleCell {
+		return singleCell(inputs, formatSpec)
+	}
+	return bulk(inputs, formatSpec)
+})

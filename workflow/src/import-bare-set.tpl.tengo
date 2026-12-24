@@ -28,6 +28,7 @@ self := import("@platforma-sdk/workflow-tengo:tpl.light")
 ll := import("@platforma-sdk/workflow-tengo:ll")
 pConstants := import("@platforma-sdk/workflow-tengo:pframes.constants")
 maps := import("@platforma-sdk/workflow-tengo:maps")
+tables := import(":tables")
 pt := import("@platforma-sdk/workflow-tengo:pt")
 
 specs := import(":bare-set-specs")
@@ -49,7 +50,7 @@ self.body(func(inputs) {
 	)
 	ll.assert(len(chains) > 0, "import-bare-set: at least one chain must be mapped")
 
-	wf := pt.workflow().mem("8GiB").cpu(4)
+	wf := tables.table(8, 0).cpu(4)
 
 	// Sorted iteration: the frame list ends up in the polars schema and therefore in the
 	// output bytes, so map order would break dedup silently.

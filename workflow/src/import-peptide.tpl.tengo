@@ -21,6 +21,7 @@ self := import("@platforma-sdk/workflow-tengo:tpl.light")
 ll := import("@platforma-sdk/workflow-tengo:ll")
 pConstants := import("@platforma-sdk/workflow-tengo:pframes.constants")
 maps := import("@platforma-sdk/workflow-tengo:maps")
+tables := import(":tables")
 pt := import("@platforma-sdk/workflow-tengo:pt")
 
 // A whole number with thousands separators: 1,234 or 1,234.0, not 1,5 or 1,234.5.
@@ -48,7 +49,7 @@ self.body(func(inputs) {
 	// Measured for this plan: about 12 GiB per GiB of uncompressed table, above the SDK's default
 	// slope (10). A gzipped table is counted at its compressed size, about 2–3× smaller, so it gets
 	// a steeper slope.
-	wf := pt.workflow().memSlope(inputs.isGz ? 30 : 13)
+	wf := tables.table(4, inputs.isGz ? 30 : 13)
 
 	// Sorted iteration keeps the polars plan, and so the output, reproducible.
 	frames := []
